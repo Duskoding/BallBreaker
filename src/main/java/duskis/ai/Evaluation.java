@@ -1,0 +1,20 @@
+package duskis.ai;
+
+/** The result of letting one network play one game. */
+public record Evaluation(int fitness, int bricksHit, int paddleHits, long steps, StopReason stopReason) {
+    public static final int POINTS_PER_BRICK = 100;
+    public static final int POINTS_PER_PADDLE_HIT = 10;
+
+    public enum StopReason {
+        /** Cleared every brick. */
+        WON,
+        /** Lost every life. */
+        OUT_OF_LIVES,
+        /** Hit the paddle too many times in a row without breaking a brick. */
+        NO_PROGRESS
+    }
+
+    public static int fitness(int bricksHit, int paddleHits) {
+        return bricksHit * POINTS_PER_BRICK + paddleHits * POINTS_PER_PADDLE_HIT;
+    }
+}

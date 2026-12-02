@@ -11,6 +11,13 @@ repositories {
 }
 
 dependencies {
+    // Neuroph neural network library. The official build isn't on Maven Central; this is the
+    // Apache-2.0 fork of Neuroph 2.92 that is. Its old logback dependency is swapped for a no-op logger.
+    implementation('org.beykery:neuroph:2.92') {
+        exclude group: 'ch.qos.logback'
+    }
+    runtimeOnly 'org.slf4j:slf4j-nop:1.7.36'
+
     testImplementation platform('org.junit:junit-bom:6.0.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -36,5 +43,16 @@ tasks.register('runHeadless', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'duskis.sim.HeadlessRunner'
     // Guarantees no window can be opened; anything that tried would throw.
+    systemProperty 'java.awt.headless', 'true'
+}
+
+// Train neural networks with the genetic algorithm (no GUI):
+//   ./gradlew train                     1000 networks x 30 generations
+//   ./gradlew train --args="200 10"     population, generations
+tasks.register('train', JavaExec) {
+    group = 'application'
+    description = 'Trains Neuroph networks with a genetic algorithm and saves the best to best.nnet.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.ai.GeneticTrainer'
     systemProperty 'java.awt.headless', 'true'
 }

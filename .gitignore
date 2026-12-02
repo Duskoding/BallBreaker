@@ -49,3 +49,6 @@ out/
 build/
 .DS_STORE
 **/apikey.properties
+
+# Trained networks
+*.nnet
