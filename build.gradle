@@ -28,3 +28,13 @@ application {
 test {
     useJUnitPlatform()
 }
+
+// Play many games with no window: ./gradlew runHeadless  or  ./gradlew runHeadless --args="5000"
+tasks.register('runHeadless', JavaExec) {
+    group = 'application'
+    description = 'Plays many games with no GUI and prints a summary.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.sim.HeadlessRunner'
+    // Guarantees no window can be opened; anything that tried would throw.
+    systemProperty 'java.awt.headless', 'true'
+}
