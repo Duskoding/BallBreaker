@@ -2,7 +2,7 @@ package Duskis.engine;
 
 /**
  * The player's paddle. Physically it is a rectangle, but it bounces the ball as if its top
- * surface were curved: where the ball lands decides where it goes, not how it came in.
+ * surface were curved inwards (concave): where the ball lands decides where it goes, not how it came in.
  */
 public final class Paddle {
     /** Centre x of the paddle. */
@@ -37,9 +37,11 @@ public final class Paddle {
 
     /**
      * Bounce angle in radians measured from straight up (positive = to the right).
-     * Centre hit gives 0 (straight up); edge hit gives +/- maxAngle; linear in between.
+     * The paddle is concave (dips in the middle), so the edges point inwards: a hit on the right
+     * side sends the ball up and to the left, and vice versa. Centre hit gives 0 (straight up);
+     * edge hit gives maxAngle towards the opposite side; linear in between.
      */
     public static double bounceAngle(double hitOffset, double maxAngleRadians) {
-        return hitOffset * maxAngleRadians;
+        return -hitOffset * maxAngleRadians;
     }
 }

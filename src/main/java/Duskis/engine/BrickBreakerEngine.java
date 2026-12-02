@@ -219,8 +219,9 @@ public final class BrickBreakerEngine {
     }
 
     /**
-     * The paddle acts as if it were curved: the outgoing direction depends only on where the
-     * ball touches it. Centre = straight up, edges = maxBounceAngleDegrees from vertical.
+     * The paddle acts as if it were concave: the outgoing direction depends only on where the
+     * ball touches it. Centre = straight up, edges = maxBounceAngleDegrees from vertical,
+     * angled back across towards the opposite side.
      */
     private boolean collideWithPaddle() {
         if (ball.vy <= 0) {

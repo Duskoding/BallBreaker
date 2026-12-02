@@ -22,8 +22,8 @@ public final class GameConfig {
 
     /**
      * Angle (from straight up) the ball leaves the paddle when it hits the very edge.
-     * The paddle behaves as if it is curved: centre = straight up, edge = this angle,
-     * linearly in between.
+     * The paddle behaves as if it is concave: centre = straight up, edge = this angle
+     * back towards the opposite side, linearly in between.
      */
     public double maxBounceAngleDegrees = 60;
 

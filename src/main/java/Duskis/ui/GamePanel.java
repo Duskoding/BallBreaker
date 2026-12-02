@@ -86,13 +86,16 @@ public final class GamePanel extends JPanel {
         drawHud(g2);
     }
 
-    /** Draw the paddle with a gently curved top so the bounce behaviour is visible. */
+    /** Draw the paddle with a gently concave (dipped) top so the bounce behaviour is visible. */
     private void drawPaddle(Graphics2D g2, Paddle p) {
-        double bulge = p.height * 0.6;
+        double edgeTop = p.y - 4;
+        double middleTop = p.y + 2;
+        // A quadratic curve's midpoint is (start + 2 * control + end) / 4; solve for control.
+        double control = 2 * middleTop - edgeTop;
         Path2D.Double shape = new Path2D.Double();
         shape.moveTo(p.left(), p.y + p.height);
-        shape.lineTo(p.left(), p.y + bulge * 0.5);
-        shape.quadTo(p.x, p.y - bulge, p.right(), p.y + bulge * 0.5);
+        shape.lineTo(p.left(), edgeTop);
+        shape.quadTo(p.x, control, p.right(), edgeTop);
         shape.lineTo(p.right(), p.y + p.height);
         shape.closePath();
         g2.setColor(new Color(0xECF0F1));

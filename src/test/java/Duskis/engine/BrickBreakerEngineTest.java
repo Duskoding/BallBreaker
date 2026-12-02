@@ -34,17 +34,17 @@ class BrickBreakerEngineTest {
     }
 
     @Test
-    void edgeHitsGoSixtyDegrees() {
+    void edgeHitsGoSixtyDegreesBackAcross() {
         Paddle p = new BrickBreakerEngine().paddle();
-        assertEquals(60, bounceDegreesAt(p.right()), EPS);
-        assertEquals(-60, bounceDegreesAt(p.left()), EPS);
+        assertEquals(-60, bounceDegreesAt(p.right()), EPS);
+        assertEquals(60, bounceDegreesAt(p.left()), EPS);
     }
 
     @Test
     void halfwayHitGoesThirtyDegrees() {
         Paddle p = new BrickBreakerEngine().paddle();
-        assertEquals(30, bounceDegreesAt(p.x + p.width / 4), EPS);
-        assertEquals(-30, bounceDegreesAt(p.x - p.width / 4), EPS);
+        assertEquals(-30, bounceDegreesAt(p.x + p.width / 4), EPS);
+        assertEquals(30, bounceDegreesAt(p.x - p.width / 4), EPS);
     }
 
     @Test
