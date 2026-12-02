@@ -1,6 +1,6 @@
 package Duskis.engine;
 
-/** Inputs the engine accepts each step. Small and discrete so an AI agent can use it directly. */
+/** Player inputs the engine accepts each step. */
 public enum Action {
     NONE,
     LEFT,

@@ -1,8 +1,6 @@
 package Duskis.engine;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -140,7 +138,6 @@ class BrickBreakerEngineTest {
             }
         }
         assertTrue(result.lifeLost());
-        assertTrue(result.reward() < 0);
         assertEquals(config.startingLives - 1, engine.lives());
         assertEquals(GameStatus.READY, engine.status());
     }
@@ -161,7 +158,7 @@ class BrickBreakerEngineTest {
         }
         assertTrue(result.done());
         assertEquals(GameStatus.GAME_OVER, engine.status());
-        assertFalse(engine.step(Action.LAUNCH).reward() != 0);
+        assertTrue(engine.step(Action.LAUNCH).done());
     }
 
     @Test
@@ -174,7 +171,10 @@ class BrickBreakerEngineTest {
             a.step(act);
             b.step(act);
         }
-        assertArrayEquals(a.observation(), b.observation());
+        assertEquals(a.paddle().x, b.paddle().x);
+        assertEquals(a.ball().x, b.ball().x);
+        assertEquals(a.ball().y, b.ball().y);
+        assertEquals(a.bricksRemaining(), b.bricksRemaining());
         assertEquals(a.score(), b.score());
     }
 

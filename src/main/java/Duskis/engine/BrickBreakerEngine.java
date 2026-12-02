@@ -8,15 +8,10 @@ import java.util.List;
  * Headless brick breaker simulation.
  *
  * <p>The engine knows nothing about drawing or the keyboard: you call {@link #step(Action)} once
- * per frame and it advances the world by one fixed timestep. That makes it deterministic and
- * fast to run without a window, which is what you want when training an AI on it later.
+ * per frame and it advances the world by one fixed timestep, so the game plays the same
+ * regardless of frame rate.
  */
 public final class BrickBreakerEngine {
-    /** Reward given when the ball falls past the paddle. */
-    public static final double LIFE_LOST_REWARD = -10;
-    /** Reward given for clearing every brick. */
-    public static final double WIN_REWARD = 50;
-
     private final GameConfig config;
     private final double maxBounceAngle;
 
@@ -81,7 +76,7 @@ public final class BrickBreakerEngine {
     /** Advance the game by one fixed timestep. */
     public StepResult step(Action action) {
         if (status == GameStatus.WON || status == GameStatus.GAME_OVER) {
-            return new StepResult(0, 0, 0, false, false, true, status);
+            return new StepResult(0, 0, false, false, true, status);
         }
         stepCount++;
 
@@ -92,7 +87,7 @@ public final class BrickBreakerEngine {
             if (action == Action.LAUNCH) {
                 launchBall();
             }
-            return new StepResult(0, 0, 0, false, false, false, status);
+            return new StepResult(0, 0, false, false, false, status);
         }
 
         return moveBall();
@@ -151,12 +146,12 @@ public final class BrickBreakerEngine {
             if (hit != null && bricksRemaining == 0) {
                 status = GameStatus.WON;
                 score += points;
-                return new StepResult(points + WIN_REWARD, broken, points, paddleHit, false, true, status);
+                return new StepResult(broken, points, paddleHit, false, true, status);
             }
         }
 
         score += points;
-        return new StepResult(points, broken, points, paddleHit, false, false, status);
+        return new StepResult(broken, points, paddleHit, false, false, status);
     }
 
     private void collideWithWalls() {
@@ -259,26 +254,7 @@ public final class BrickBreakerEngine {
         } else {
             placeBallOnPaddle();
         }
-        return new StepResult(points + LIFE_LOST_REWARD, broken, points, paddleHit, true, gameOver, status);
-    }
-
-    /**
-     * A compact numeric snapshot of the game, all values roughly in [-1, 1].
-     * Layout: paddleX, ballX, ballY, ballVx, ballVy, ready flag, then one 0/1 per brick.
-     * This is what an AI model will look at later.
-     */
-    public double[] observation() {
-        double[] obs = new double[6 + bricks.size()];
-        obs[0] = paddle.x / config.width;
-        obs[1] = ball.x / config.width;
-        obs[2] = ball.y / config.height;
-        obs[3] = ball.vx / config.ballSpeed;
-        obs[4] = ball.vy / config.ballSpeed;
-        obs[5] = status == GameStatus.READY ? 1 : 0;
-        for (int i = 0; i < bricks.size(); i++) {
-            obs[6 + i] = bricks.get(i).alive ? 1 : 0;
-        }
-        return obs;
+        return new StepResult(broken, points, paddleHit, true, gameOver, status);
     }
 
     public GameConfig config() {
