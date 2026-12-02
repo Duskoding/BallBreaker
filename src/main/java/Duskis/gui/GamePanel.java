@@ -1,10 +1,9 @@
-package Duskis.ui;
+package Duskis.gui;
 
-import Duskis.engine.Action;
 import Duskis.engine.Ball;
 import Duskis.engine.Brick;
 import Duskis.engine.BrickBreakerEngine;
-import Duskis.engine.GameStatus;
+import Duskis.engine.Controller;
 import Duskis.engine.Paddle;
 
 import java.awt.BasicStroke;
@@ -17,6 +16,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
@@ -24,8 +24,9 @@ import javax.swing.JPanel;
 import javax.swing.Timer;
 
 /**
- * Draws the engine's state and turns keyboard input into {@link Action}s.
- * All game logic lives in {@link BrickBreakerEngine}; this class only renders it.
+ * A window onto a running game. It draws the engine's state and, once per frame, asks the
+ * {@link Controller} for a move. All game rules live in {@link BrickBreakerEngine}; nothing here
+ * affects how the game plays, so the same engine runs identically with or without this panel.
  */
 public final class GamePanel extends JPanel {
     private static final Color[] ROW_COLORS = {
@@ -34,28 +35,25 @@ public final class GamePanel extends JPanel {
     };
 
     private final BrickBreakerEngine engine;
-    private boolean leftHeld;
-    private boolean rightHeld;
+    private final Controller controller;
 
-    public GamePanel(BrickBreakerEngine engine) {
+    public GamePanel(BrickBreakerEngine engine, Controller controller) {
         this.engine = engine;
+        this.controller = controller;
         setPreferredSize(new Dimension((int) engine.config().width, (int) engine.config().height));
         setBackground(new Color(0x14161F));
         setFocusable(true);
-        addKeyListener(new Keys());
+        if (controller instanceof KeyListener keys) {
+            addKeyListener(keys);
+        }
+        addKeyListener(new RestartKey());
 
         int frameMillis = (int) Math.round(engine.config().dt * 1000);
         new Timer(frameMillis, e -> tick()).start();
     }
 
     private void tick() {
-        Action action = Action.NONE;
-        if (leftHeld && !rightHeld) {
-            action = Action.LEFT;
-        } else if (rightHeld && !leftHeld) {
-            action = Action.RIGHT;
-        }
-        engine.step(action);
+        engine.step(controller.decide(engine));
         repaint();
     }
 
@@ -121,29 +119,12 @@ public final class GamePanel extends JPanel {
         }
     }
 
-    private final class Keys extends KeyAdapter {
+    private final class RestartKey extends KeyAdapter {
         @Override
         public void keyPressed(KeyEvent e) {
-            switch (e.getKeyCode()) {
-                case KeyEvent.VK_LEFT, KeyEvent.VK_A -> leftHeld = true;
-                case KeyEvent.VK_RIGHT, KeyEvent.VK_D -> rightHeld = true;
-                case KeyEvent.VK_R -> {
-                    if (engine.status() == GameStatus.WON || engine.status() == GameStatus.GAME_OVER) {
-                        engine.reset();
-                    }
-                }
-                default -> {
-                }
-            }
-        }
-
-        @Override
-        public void keyReleased(KeyEvent e) {
-            switch (e.getKeyCode()) {
-                case KeyEvent.VK_LEFT, KeyEvent.VK_A -> leftHeld = false;
-                case KeyEvent.VK_RIGHT, KeyEvent.VK_D -> rightHeld = false;
-                default -> {
-                }
+            if (e.getKeyCode() == KeyEvent.VK_R && engine.isOver()) {
+                engine.reset();
+                controller.onNewGame();
             }
         }
     }

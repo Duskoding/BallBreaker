@@ -71,7 +71,7 @@ public final class BrickBreakerEngine {
 
     /** Advance the game by one fixed timestep. */
     public StepResult step(Action action) {
-        if (status == GameStatus.WON || status == GameStatus.GAME_OVER) {
+        if (isOver()) {
             return new StepResult(0, 0, false, false, true, status);
         }
         stepCount++;
@@ -273,5 +273,15 @@ public final class BrickBreakerEngine {
 
     public GameStatus status() {
         return status;
+    }
+
+    /** True once the game is won or lost; {@link #step(Action)} does nothing after this. */
+    public boolean isOver() {
+        return status == GameStatus.WON || status == GameStatus.GAME_OVER;
+    }
+
+    /** Number of bricks the game started with. */
+    public int totalBricks() {
+        return bricks.size();
     }
 }
