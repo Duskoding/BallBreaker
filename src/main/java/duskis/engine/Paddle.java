@@ -1,4 +1,4 @@
-package Duskis.engine;
+package duskis.engine;
 
 /**
  * The player's paddle. Physically it is a rectangle, but it bounces the ball as if its top

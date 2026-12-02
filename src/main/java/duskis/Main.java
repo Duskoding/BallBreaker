@@ -1,7 +1,7 @@
-package Duskis;
+package duskis;
 
-import Duskis.engine.BrickBreakerEngine;
-import Duskis.ui.GamePanel;
+import duskis.engine.BrickBreakerEngine;
+import duskis.ui.GamePanel;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;

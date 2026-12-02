@@ -1,4 +1,4 @@
-package Duskis.engine;
+package duskis.engine;
 
 import java.util.ArrayList;
 import java.util.Collections;

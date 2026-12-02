@@ -1,4 +1,4 @@
-package Duskis.engine;
+package duskis.engine;
 
 public enum GameStatus {
     PLAYING,

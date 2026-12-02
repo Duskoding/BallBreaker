@@ -1,7 +1,7 @@
 ### Ball Breaker
 
 A brick breaker game built in Java. The game engine is headless and deterministic
-(`Duskis.engine`); the Swing window (`Duskis.ui`) is just a renderer and
+(`duskis.engine`); the Swing window (`duskis.ui`) is just a renderer and
 keyboard input on top of it.
 
 **Curved paddle:** the paddle is concave (dips in the middle). The ball leaves

@@ -1,4 +1,4 @@
-package Duskis.engine;
+package duskis.engine;
 
 /**
  * All tunable numbers for the game in one place. Units are pixels and seconds.

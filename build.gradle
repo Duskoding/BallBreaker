@@ -3,7 +3,7 @@ plugins {
     id 'application'
 }
 
-group = 'Duskis'
+group = 'duskis'
 version = '1.0-SNAPSHOT'
 
 repositories {
@@ -22,7 +22,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 application {
-    mainClass = 'Duskis.Main'
+    mainClass = 'duskis.Main'
 }
 
 test {
