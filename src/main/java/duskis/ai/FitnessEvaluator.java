@@ -22,8 +22,9 @@ public final class FitnessEvaluator {
         this.engine = engine;
     }
 
-    public Evaluation play(Controller controller) {
-        engine.reset();
+    /** Play one game, starting from the given seed (which decides where the paddle starts). */
+    public Evaluation play(Controller controller, long seed) {
+        engine.reset(seed);
         controller.onNewGame();
 
         int bricksHit = 0;

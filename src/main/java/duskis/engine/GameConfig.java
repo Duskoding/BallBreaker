@@ -36,6 +36,11 @@ public final class GameConfig {
 
     public int startingLives = 3;
 
+    /** Start each game with the paddle at a random spot. If false it starts in the centre. */
+    public boolean randomPaddleStart = true;
+    /** Seed for the game's randomness (the paddle's starting spot). Same seed, same game. */
+    public long seed = 0;
+
     public double paddleY() {
         return height - paddleBottomMargin - paddleHeight;
     }

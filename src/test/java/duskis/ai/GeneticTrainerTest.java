@@ -33,7 +33,9 @@ class GeneticTrainerTest {
         // Standing still: the ball goes straight up and down the middle, clearing the two columns it
         // overlaps, then only bounces between the paddle and the top wall.
         Controller standStill = game -> Action.NONE;
-        Evaluation e = new FitnessEvaluator(new BrickBreakerEngine()).play(standStill);
+        GameConfig centred = new GameConfig();
+        centred.randomPaddleStart = false;
+        Evaluation e = new FitnessEvaluator(new BrickBreakerEngine(centred)).play(standStill, 0);
 
         assertEquals(Evaluation.StopReason.NO_PROGRESS, e.stopReason());
         assertEquals(12, e.bricksHit(), "the two middle columns");
@@ -56,30 +58,57 @@ class GeneticTrainerTest {
     }
 
     @Test
-    void savedNetworkLoadsAndPlaysTheSame(@TempDir File dir) {
-        GaConfig ga = smallRun();
-        GenerationStats last = trainQuietly(ga).get(ga.generations - 1);
-        String file = new File(dir, "best.nnet").getPath();
-        GeneticTrainer.toNetwork(last.bestWeights(), ga.hiddenNeurons).save(file);
-
-        NeuralController loaded = new NeuralController(NeuralNetwork.createFromFile(file));
-        Evaluation replay = new FitnessEvaluator(new BrickBreakerEngine()).play(loaded);
-        assertEquals(last.best(), replay);
+    void sameSeedSameGame() {
+        Controller standStill = game -> Action.NONE;
+        FitnessEvaluator evaluator = new FitnessEvaluator(new BrickBreakerEngine());
+        assertEquals(evaluator.play(standStill, 5), evaluator.play(standStill, 5));
     }
 
     @Test
-    void bestFitnessNeverDropsBecauseOfElitism() {
-        List<GenerationStats> history = trainQuietly(smallRun());
-        for (int i = 1; i < history.size(); i++) {
-            assertTrue(history.get(i).best().fitness() >= history.get(i - 1).best().fitness());
+    void scoreIsAverageOverGames() {
+        Evaluation a = new Evaluation(Evaluation.fitness(2, 4), 2, 4, 100, Evaluation.StopReason.OUT_OF_LIVES);
+        Evaluation b = new Evaluation(Evaluation.fitness(4, 6), 4, 6, 100, Evaluation.StopReason.NO_PROGRESS);
+        Score score = Score.of(List.of(a, b));
+        assertEquals((240 + 460) / 2.0, score.fitness(), 1e-9);
+        assertEquals(3, score.bricksHit(), 1e-9);
+        assertEquals(5, score.paddleHits(), 1e-9);
+    }
+
+    @Test
+    void championIsOneOfTheGenerationWinners() {
+        GaConfig ga = smallRun();
+        TrainingResult result = train(ga);
+        assertEquals(ga.generations, result.history().size());
+        double[] winner = result.history().get(result.championGeneration() - 1).bestWeights();
+        assertArrayEquals(winner, result.champion());
+        assertEquals(ga.validationGames, result.championScore().games().size());
+    }
+
+    @Test
+    void savedChampionLoadsAndPlaysTheSame(@TempDir File dir) {
+        GaConfig ga = smallRun();
+        TrainingResult result = train(ga);
+        String file = new File(dir, "best.nnet").getPath();
+        GeneticTrainer.toNetwork(result.champion(), ga.hiddenNeurons).save(file);
+
+        NeuralController original = new NeuralController(GeneticTrainer.toNetwork(result.champion(), ga.hiddenNeurons));
+        NeuralController loaded = new NeuralController(NeuralNetwork.createFromFile(file));
+        FitnessEvaluator evaluator = new FitnessEvaluator(new BrickBreakerEngine());
+        for (long seed = 0; seed < 5; seed++) {
+            assertEquals(evaluator.play(original, seed), evaluator.play(loaded, seed));
         }
     }
 
     @Test
     void sameSeedTrainsTheSameNetworks() {
-        List<GenerationStats> a = trainQuietly(smallRun());
-        List<GenerationStats> b = trainQuietly(smallRun());
-        assertArrayEquals(a.get(a.size() - 1).bestWeights(), b.get(b.size() - 1).bestWeights());
+        assertArrayEquals(train(smallRun()).champion(), train(smallRun()).champion());
+    }
+
+    @Test
+    void bundledNetworkLoadsAndPlays() {
+        NeuralNetwork<?> net = BundledNetwork.load().orElseThrow();
+        Evaluation e = new FitnessEvaluator(new BrickBreakerEngine()).play(new NeuralController(net), 1);
+        assertTrue(e.bricksHit() > 0);
     }
 
     private static GaConfig smallRun() {
@@ -87,11 +116,13 @@ class GeneticTrainerTest {
         ga.populationSize = 40;
         ga.generations = 4;
         ga.eliteCount = 2;
+        ga.gamesPerNetwork = 2;
+        ga.validationGames = 5;
         ga.saveBestTo = null;
         return ga;
     }
 
-    private static List<GenerationStats> trainQuietly(GaConfig ga) {
+    private static TrainingResult train(GaConfig ga) {
         return new GeneticTrainer(ga, new GameConfig()).train(stats -> { });
     }
 }

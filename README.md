@@ -25,7 +25,17 @@ linear in between (e.g. halfway to the edge = 30°). Tune it with `GameConfig.ma
 ```
 
 Controls: ←/→ or A/D to move, R to restart after win/game over.
-Watch the bot play instead: `./gradlew run --args="--bot"`
+
+**AI takeover:** when you're not pressing anything, the trained AI
+(`src/main/resources/best.nnet`) plays for you. Press ←/→ to take control back;
+after 1 second with no keys pressed, the AI takes over again.
+
+Other modes:
+- `./gradlew run --args="--keys"`: keyboard only, no AI
+- `./gradlew run --args="--ai"`: watch the AI play (or `--ai some.nnet` for another network)
+- `./gradlew run --args="--bot"`: watch the scripted bot
+
+The paddle starts at a random spot each game; the ball serves straight up from it.
 
 #### Run without a GUI
 
@@ -46,19 +56,24 @@ Plays the games back to back with no window and prints wins, scores and speed
 #### Train the AI (genetic algorithm)
 
 ```
-./gradlew train                     # 1000 networks x 30 generations (~20 s)
-./gradlew train --args="200 10"     # population, generations
-./gradlew run --args="--ai best.nnet"   # watch the best network play
+./gradlew train                        # 1000 networks x 30 generations x 3 games
+./gradlew train --args="200 10 5"      # population, generations, games per network
+./gradlew run --args="--ai best.nnet"  # watch the network you just trained
 ```
 
 - **Network** (Neuroph `MultiLayerPerceptron`, tanh): 6 inputs (ball x, ball y,
   paddle x, paddle y, ball vx, ball vy, scaled to about -1..1), 8 hidden neurons,
   3 outputs (left, right, stop). The biggest output is the move.
 - **Fitness:** bricks hit × 100 + paddle hits × 10.
+- **Random starts:** each network plays several games per generation (default 3)
+  and its fitness is the average. Every network in a generation gets the same
+  random paddle starts; they change every generation so it can't memorise one game.
 - **A game ends** when it's won, all lives are lost, or the ball hits the paddle
   5 times in a row without breaking a brick.
 - **Each generation:** the top 10 are kept unchanged. The rest are children of two
   tournament-selected parents (best of 5), with uniform crossover and Gaussian
   mutation (10% of weights, σ 0.3). Settings are in `GaConfig`.
-- The best network of each generation is saved to `best.nnet` (git-ignored).
+- **Picking the best:** at the end, every generation's winner plays the same 100
+  fresh games and the best average is saved to `best.nnet` (git-ignored).
+  To make it the AI that ships with the game, copy it to `src/main/resources/best.nnet`.
 

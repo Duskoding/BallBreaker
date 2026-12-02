@@ -1,12 +1,16 @@
 package duskis;
 
+import duskis.ai.BundledNetwork;
 import duskis.ai.NeuralController;
 import duskis.engine.BrickBreakerEngine;
 import duskis.engine.Controller;
+import duskis.engine.GameConfig;
+import duskis.gui.AssistController;
 import duskis.gui.GamePanel;
 import duskis.gui.KeyboardController;
 import duskis.sim.TrackingBot;
 
+import java.util.Optional;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import org.neuroph.core.NeuralNetwork;
@@ -14,20 +18,29 @@ import org.neuroph.core.NeuralNetwork;
 /**
  * Opens the game window.
  * <ul>
- *   <li>no arguments: play with the keyboard</li>
+ *   <li>no arguments: you play with the keyboard; when you stop pressing keys, the trained AI
+ *       (src/main/resources/best.nnet) takes over</li>
+ *   <li>{@code --keys}: keyboard only, no AI</li>
+ *   <li>{@code --ai [file]}: watch a neural network play (default: the bundled one)</li>
  *   <li>{@code --bot}: watch the scripted bot</li>
- *   <li>{@code --ai best.nnet}: watch a trained neural network</li>
  * </ul>
  * To play many games with no window, use {@link duskis.sim.HeadlessRunner} or
  * {@link duskis.ai.GeneticTrainer} instead.
  */
 public class Main {
+    /** How long (seconds) with no key pressed before the AI takes over. */
+    private static final double AI_TAKEOVER_SECONDS = 1.0;
+
     public static void main(String[] args) {
-        Controller controller = chooseController(args);
+        GameConfig config = new GameConfig();
+        // A different random paddle start every time the game is launched.
+        config.seed = System.nanoTime();
+        Controller controller = chooseController(args, config);
+
         SwingUtilities.invokeLater(() -> {
             controller.onNewGame();
             JFrame frame = new JFrame("Ball Breaker");
-            GamePanel panel = new GamePanel(new BrickBreakerEngine(), controller);
+            GamePanel panel = new GamePanel(new BrickBreakerEngine(config), controller);
             frame.add(panel);
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.setResizable(false);
@@ -38,14 +51,27 @@ public class Main {
         });
     }
 
-    private static Controller chooseController(String[] args) {
-        if (args.length > 0 && args[0].equals("--bot")) {
-            return new TrackingBot(System.nanoTime());
+    private static Controller chooseController(String[] args, GameConfig config) {
+        String mode = args.length > 0 ? args[0] : "";
+        switch (mode) {
+            case "--bot":
+                return new TrackingBot(config.seed);
+            case "--keys":
+                return new KeyboardController();
+            case "--ai":
+                if (args.length > 1) {
+                    return new NeuralController(NeuralNetwork.createFromFile(args[1]));
+                }
+                return new NeuralController(BundledNetwork.load()
+                        .orElseThrow(() -> new IllegalStateException("no bundled network; pass a file")));
+            default:
+                Optional<NeuralNetwork<?>> ai = BundledNetwork.load();
+                if (ai.isEmpty()) {
+                    System.err.println("No trained network bundled; keyboard only.");
+                    return new KeyboardController();
+                }
+                return new AssistController(new KeyboardController(), new NeuralController(ai.get()),
+                        AI_TAKEOVER_SECONDS, config.dt);
         }
-        if (args.length > 0 && args[0].equals("--ai")) {
-            String file = args.length > 1 ? args[1] : "best.nnet";
-            return new NeuralController(NeuralNetwork.createFromFile(file));
-        }
-        return new KeyboardController();
     }
 }

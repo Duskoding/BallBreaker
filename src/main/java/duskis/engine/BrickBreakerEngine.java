@@ -3,17 +3,21 @@ package duskis.engine;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
+import java.util.SplittableRandom;
 
 /**
  * Headless brick breaker simulation.
  *
  * <p>The engine knows nothing about drawing or the keyboard: you call {@link #step(Action)} once
  * per frame and it advances the world by one fixed timestep, so the game plays the same
- * regardless of frame rate.
+ * regardless of frame rate. The only randomness (where the paddle starts) comes from a seeded
+ * {@link Random}, so a game can always be replayed exactly with {@link #reset(long)}.
  */
 public final class BrickBreakerEngine {
     private final GameConfig config;
     private final double maxBounceAngle;
+    private final Random random;
 
     private Paddle paddle;
     private Ball ball;
@@ -31,18 +35,35 @@ public final class BrickBreakerEngine {
     public BrickBreakerEngine(GameConfig config) {
         this.config = config;
         this.maxBounceAngle = Math.toRadians(config.maxBounceAngleDegrees);
+        this.random = new Random(config.seed);
         reset();
     }
 
-    /** Start a brand new game. */
+    /** Start a brand new game, carrying on from the engine's random sequence. */
     public void reset() {
-        paddle = new Paddle(config.width / 2, config.paddleY(), config.paddleWidth, config.paddleHeight);
+        paddle = new Paddle(startingPaddleX(), config.paddleY(), config.paddleWidth, config.paddleHeight);
         ball = new Ball(config.ballRadius);
         buildBricks();
         score = 0;
         lives = config.startingLives;
         stepCount = 0;
         serveBall();
+    }
+
+    /** Start a brand new game from a specific seed. The same seed always gives the same game. */
+    public void reset(long seed) {
+        // java.util.Random gives almost the same first number for nearby seeds (1, 2, 3...),
+        // so scramble the seed first to make every seed give an unrelated start.
+        random.setSeed(new SplittableRandom(seed).nextLong());
+        reset();
+    }
+
+    private double startingPaddleX() {
+        if (!config.randomPaddleStart) {
+            return config.width / 2;
+        }
+        double half = config.paddleWidth / 2;
+        return half + random.nextDouble() * (config.width - config.paddleWidth);
     }
 
     private void buildBricks() {

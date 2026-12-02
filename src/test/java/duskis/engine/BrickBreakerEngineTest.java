@@ -3,18 +3,24 @@ package duskis.engine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashSet;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class BrickBreakerEngineTest {
     private static final double EPS = 1e-9;
 
-    /** Drop the ball straight down onto the paddle at a given x and return the bounce angle (degrees). */
-    private static double bounceDegreesAt(double hitX) {
+    /**
+     * Drop the ball straight down onto the paddle and return the bounce angle (degrees).
+     * {@code offset} is where it lands: -1 left edge, 0 centre, +1 right edge.
+     */
+    private static double bounceDegreesAt(double offset) {
         GameConfig config = new GameConfig();
         config.brickRows = 0;
         BrickBreakerEngine engine = new BrickBreakerEngine(config);
+        Paddle p = engine.paddle();
         Ball ball = engine.ball();
-        ball.x = hitX;
+        ball.x = p.x + offset * p.width / 2;
         ball.y = engine.paddle().y - 40;
         ball.vx = 0;
         ball.vy = config.ballSpeed;
@@ -28,22 +34,19 @@ class BrickBreakerEngineTest {
 
     @Test
     void centreHitGoesStraightUp() {
-        Paddle p = new BrickBreakerEngine().paddle();
-        assertEquals(0, bounceDegreesAt(p.x), EPS);
+        assertEquals(0, bounceDegreesAt(0), EPS);
     }
 
     @Test
     void edgeHitsGoSixtyDegreesBackAcross() {
-        Paddle p = new BrickBreakerEngine().paddle();
-        assertEquals(-60, bounceDegreesAt(p.right()), EPS);
-        assertEquals(60, bounceDegreesAt(p.left()), EPS);
+        assertEquals(-60, bounceDegreesAt(1), EPS);
+        assertEquals(60, bounceDegreesAt(-1), EPS);
     }
 
     @Test
     void halfwayHitGoesThirtyDegrees() {
-        Paddle p = new BrickBreakerEngine().paddle();
-        assertEquals(-30, bounceDegreesAt(p.x + p.width / 4), EPS);
-        assertEquals(30, bounceDegreesAt(p.x - p.width / 4), EPS);
+        assertEquals(-30, bounceDegreesAt(0.5), EPS);
+        assertEquals(30, bounceDegreesAt(-0.5), EPS);
     }
 
     @Test
@@ -187,5 +190,50 @@ class BrickBreakerEngineTest {
             engine.step(act);
         }
         assertEquals(GameStatus.WON, engine.status(), "bricks left: " + engine.bricksRemaining());
+    }
+
+    @Test
+    void paddleStartsAtRandomSpotOnScreen() {
+        BrickBreakerEngine engine = new BrickBreakerEngine();
+        Set<Long> starts = new HashSet<>();
+        for (int i = 0; i < 50; i++) {
+            engine.reset();
+            Paddle p = engine.paddle();
+            assertTrue(p.left() >= 0 && p.right() <= engine.config().width, "paddle on screen");
+            assertEquals(p.x, engine.ball().x, EPS, "ball serves from the paddle");
+            starts.add(Math.round(p.x));
+        }
+        assertTrue(starts.size() > 40, "starts should vary, got " + starts.size() + " distinct");
+    }
+
+    @Test
+    void sameSeedSameStart() {
+        BrickBreakerEngine a = new BrickBreakerEngine();
+        BrickBreakerEngine b = new BrickBreakerEngine();
+        a.reset(123);
+        b.reset(123);
+        assertEquals(a.paddle().x, b.paddle().x);
+    }
+
+    @Test
+    void consecutiveSeedsGiveSpreadOutStarts() {
+        BrickBreakerEngine engine = new BrickBreakerEngine();
+        double min = Double.MAX_VALUE;
+        double max = -Double.MAX_VALUE;
+        for (long seed = 1000; seed < 1020; seed++) {
+            engine.reset(seed);
+            min = Math.min(min, engine.paddle().x);
+            max = Math.max(max, engine.paddle().x);
+        }
+        assertTrue(max - min > engine.config().width / 2, "starts only spread over " + (max - min) + " px");
+    }
+
+    @Test
+    void randomStartCanBeTurnedOff() {
+        GameConfig config = new GameConfig();
+        config.randomPaddleStart = false;
+        BrickBreakerEngine engine = new BrickBreakerEngine(config);
+        engine.reset(99);
+        assertEquals(config.width / 2, engine.paddle().x, EPS);
     }
 }

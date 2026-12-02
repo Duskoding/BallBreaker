@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -19,13 +20,19 @@ import org.neuroph.core.NeuralNetwork;
 /**
  * Trains Neuroph networks to play with a genetic algorithm. No GUI is involved.
  *
- * <p>Each network's weights are its genome. Every generation, each network plays one game and
- * gets a fitness score (see {@link FitnessEvaluator}). The next generation is made of:
+ * <p>Each network's weights are its genome. Every generation, each network plays
+ * {@code gamesPerNetwork} games (all networks get the same random paddle starts, which change
+ * every generation) and its fitness is the average (see {@link FitnessEvaluator}). The next
+ * generation is made of:
  * <ul>
  *   <li>the top {@code eliteCount} networks, copied unchanged, and</li>
  *   <li>children: two parents picked by tournament selection, their weights mixed gene by gene
  *       (uniform crossover), then a few weights randomly nudged (mutation).</li>
  * </ul>
+ *
+ * <p>Because each generation plays different starts, scores from different generations can't be
+ * compared directly. So at the end every generation's winner plays the same
+ * {@code validationGames} fresh games, and the best of those is the champion.
  *
  * <p>Run with {@code ./gradlew train}.
  */
@@ -40,8 +47,8 @@ public final class GeneticTrainer {
         this.random = new Random(ga.seed);
     }
 
-    /** Run every generation and return the stats for each. */
-    public List<GenerationStats> train(Consumer<GenerationStats> onGeneration) {
+    /** Run every generation, pick the champion, and return the results. */
+    public TrainingResult train(Consumer<GenerationStats> onGeneration) {
         int genes = NetworkFactory.weightCount(ga.hiddenNeurons);
         double[][] population = new double[ga.populationSize][];
         for (int i = 0; i < population.length; i++) {
@@ -54,12 +61,13 @@ public final class GeneticTrainer {
         ThreadLocal<Worker> workers = ThreadLocal.withInitial(Worker::new);
         try {
             for (int gen = 1; gen <= ga.generations; gen++) {
-                Evaluation[] scores = evaluateAll(population, pool, workers);
+                long[] seeds = randomSeeds(ga.gamesPerNetwork);
+                Score[] scores = evaluateAll(population, seeds, pool, workers);
                 Integer[] ranking = rank(scores);
 
-                Evaluation best = scores[ranking[0]];
-                double average = Arrays.stream(scores).mapToInt(Evaluation::fitness).average().orElse(0);
-                GenerationStats stats = new GenerationStats(gen, best, average, population[ranking[0]].clone());
+                double average = Arrays.stream(scores).mapToDouble(Score::fitness).average().orElse(0);
+                GenerationStats stats = new GenerationStats(gen, scores[ranking[0]], average,
+                        population[ranking[0]].clone());
                 history.add(stats);
                 onGeneration.accept(stats);
 
@@ -67,18 +75,36 @@ public final class GeneticTrainer {
                     population = nextGeneration(population, scores, ranking);
                 }
             }
+            return pickChampion(history, pool, workers);
         } finally {
             pool.shutdown();
         }
-        return history;
     }
 
-    private Evaluation[] evaluateAll(double[][] population, ExecutorService pool, ThreadLocal<Worker> workers) {
-        List<Future<Evaluation>> futures = new ArrayList<>(population.length);
-        for (double[] genome : population) {
-            futures.add(pool.submit(() -> workers.get().evaluate(genome)));
+    /** Re-test every generation's winner on the same fresh games and keep the best. */
+    private TrainingResult pickChampion(List<GenerationStats> history, ExecutorService pool,
+                                        ThreadLocal<Worker> workers) {
+        long[] seeds = randomSeeds(ga.validationGames);
+        double[][] candidates = history.stream().map(GenerationStats::bestWeights).toArray(double[][]::new);
+        Score[] scores = evaluateAll(candidates, seeds, pool, workers);
+        int best = 0;
+        for (int i = 1; i < scores.length; i++) {
+            // Later generations win ties.
+            if (scores[i].fitness() >= scores[best].fitness()) {
+                best = i;
+            }
         }
-        Evaluation[] scores = new Evaluation[population.length];
+        return new TrainingResult(history, candidates[best].clone(), history.get(best).generation(), scores[best]);
+    }
+
+    private Score[] evaluateAll(double[][] population, long[] seeds, ExecutorService pool,
+                                ThreadLocal<Worker> workers) {
+        List<Future<Score>> futures = new ArrayList<>(population.length);
+        for (double[] genome : population) {
+            Callable<Score> task = () -> workers.get().evaluate(genome, seeds);
+            futures.add(pool.submit(task));
+        }
+        Score[] scores = new Score[population.length];
         try {
             for (int i = 0; i < scores.length; i++) {
                 scores[i] = futures.get(i).get();
@@ -93,16 +119,16 @@ public final class GeneticTrainer {
     }
 
     /** Indices of the population, best fitness first. Ties keep population order (stable sort). */
-    private static Integer[] rank(Evaluation[] scores) {
+    private static Integer[] rank(Score[] scores) {
         Integer[] order = new Integer[scores.length];
         for (int i = 0; i < order.length; i++) {
             order[i] = i;
         }
-        Arrays.sort(order, Comparator.comparingInt((Integer i) -> scores[i].fitness()).reversed());
+        Arrays.sort(order, Comparator.comparingDouble((Integer i) -> scores[i].fitness()).reversed());
         return order;
     }
 
-    private double[][] nextGeneration(double[][] population, Evaluation[] scores, Integer[] ranking) {
+    private double[][] nextGeneration(double[][] population, Score[] scores, Integer[] ranking) {
         double[][] next = new double[population.length][];
         int elites = Math.min(ga.eliteCount, population.length);
         for (int i = 0; i < elites; i++) {
@@ -116,7 +142,7 @@ public final class GeneticTrainer {
         return next;
     }
 
-    private int tournament(Evaluation[] scores) {
+    private int tournament(Score[] scores) {
         int best = random.nextInt(scores.length);
         for (int i = 1; i < ga.tournamentSize; i++) {
             int challenger = random.nextInt(scores.length);
@@ -152,6 +178,14 @@ public final class GeneticTrainer {
         return genome;
     }
 
+    private long[] randomSeeds(int count) {
+        long[] seeds = new long[count];
+        for (int i = 0; i < count; i++) {
+            seeds[i] = random.nextLong();
+        }
+        return seeds;
+    }
+
     /** Builds a Neuroph network from a genome. */
     public static NeuralNetwork<?> toNetwork(double[] genome, int hiddenNeurons) {
         NeuralNetwork<?> network = NetworkFactory.create(hiddenNeurons);
@@ -165,13 +199,17 @@ public final class GeneticTrainer {
         private final NeuralController controller = new NeuralController(network);
         private final FitnessEvaluator evaluator = new FitnessEvaluator(new BrickBreakerEngine(game));
 
-        Evaluation evaluate(double[] genome) {
+        Score evaluate(double[] genome, long[] seeds) {
             network.setWeights(genome);
-            return evaluator.play(controller);
+            List<Evaluation> games = new ArrayList<>(seeds.length);
+            for (long seed : seeds) {
+                games.add(evaluator.play(controller, seed));
+            }
+            return Score.of(games);
         }
     }
 
-    /** {@code ./gradlew train} or {@code ./gradlew train --args="<population> <generations>"}. */
+    /** {@code ./gradlew train} or {@code ./gradlew train --args="<population> <generations> <games>"}. */
     public static void main(String[] args) {
         GaConfig ga = new GaConfig();
         if (args.length > 0) {
@@ -180,25 +218,34 @@ public final class GeneticTrainer {
         if (args.length > 1) {
             ga.generations = Integer.parseInt(args[1]);
         }
+        if (args.length > 2) {
+            ga.gamesPerNetwork = Integer.parseInt(args[2]);
+        }
         System.out.printf(Locale.ROOT,
-                "Training %d networks x %d generations (%d hidden neurons, %d weights, %d threads)%n",
-                ga.populationSize, ga.generations, ga.hiddenNeurons,
+                "Training %d networks x %d generations, %d games each (%d hidden neurons, %d weights, %d threads)%n",
+                ga.populationSize, ga.generations, ga.gamesPerNetwork, ga.hiddenNeurons,
                 NetworkFactory.weightCount(ga.hiddenNeurons), ga.threads);
 
         long start = System.nanoTime();
-        new GeneticTrainer(ga, new GameConfig()).train(stats -> {
-            Evaluation b = stats.best();
+        TrainingResult result = new GeneticTrainer(ga, new GameConfig()).train(stats -> {
+            Score b = stats.best();
             System.out.printf(Locale.ROOT,
-                    "gen %2d | best %5d (bricks %2d, paddle hits %3d, %s) | avg %7.1f | %5.1f s%n",
-                    stats.generation(), b.fitness(), b.bricksHit(), b.paddleHits(), b.stopReason(),
+                    "gen %2d | best %7.1f (bricks %4.1f, paddle hits %4.1f) | avg %7.1f | %5.1f s%n",
+                    stats.generation(), b.fitness(), b.bricksHit(), b.paddleHits(),
                     stats.averageFitness(), (System.nanoTime() - start) / 1e9);
             if (ga.saveBestTo != null) {
                 toNetwork(stats.bestWeights(), ga.hiddenNeurons).save(ga.saveBestTo);
             }
         });
+
+        Score c = result.championScore();
+        System.out.printf(Locale.ROOT,
+                "Champion: generation %d, over %d new games: avg fitness %.1f (bricks %.1f, paddle hits %.1f)%n",
+                result.championGeneration(), ga.validationGames, c.fitness(), c.bricksHit(), c.paddleHits());
         if (ga.saveBestTo != null) {
-            System.out.println("Best network saved to " + ga.saveBestTo
-                    + "  (watch it: ./gradlew run --args=\"--ai " + ga.saveBestTo + "\")");
+            toNetwork(result.champion(), ga.hiddenNeurons).save(ga.saveBestTo);
+            System.out.println("Saved to " + ga.saveBestTo
+                    + ". To make it the AI that ships with the game, copy it to src/main/resources/best.nnet");
         }
     }
 }
