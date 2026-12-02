@@ -1,4 +1,4 @@
-package Duskis.engine;
+package duskis.engine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -102,7 +102,7 @@ class BrickBreakerEngineTest {
     }
 
     @Test
-    void firstServeBreaksABrick() {
+    void firstServeBreaksBrick() {
         BrickBreakerEngine engine = new BrickBreakerEngine();
         int total = engine.bricksRemaining();
         int broken = 0;
@@ -116,7 +116,7 @@ class BrickBreakerEngineTest {
     }
 
     @Test
-    void missingTheBallCostsALife() {
+    void missingTheBallCostsLife() {
         GameConfig config = new GameConfig();
         config.brickRows = 0;
         BrickBreakerEngine engine = new BrickBreakerEngine(config);

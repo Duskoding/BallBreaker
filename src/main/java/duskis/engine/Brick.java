@@ -1,4 +1,4 @@
-package Duskis.engine;
+package duskis.engine;
 
 public final class Brick {
     public final double x;

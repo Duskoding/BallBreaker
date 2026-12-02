@@ -1,10 +1,10 @@
-package Duskis.gui;
+package duskis.gui;
 
-import Duskis.engine.Ball;
-import Duskis.engine.Brick;
-import Duskis.engine.BrickBreakerEngine;
-import Duskis.engine.Controller;
-import Duskis.engine.Paddle;
+import duskis.engine.Ball;
+import duskis.engine.Brick;
+import duskis.engine.BrickBreakerEngine;
+import duskis.engine.Controller;
+import duskis.engine.Paddle;
 
 import java.awt.BasicStroke;
 import java.awt.Color;

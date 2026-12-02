@@ -1,10 +1,10 @@
-package Duskis.sim;
+package duskis.sim;
 
-import Duskis.engine.Action;
-import Duskis.engine.Ball;
-import Duskis.engine.BrickBreakerEngine;
-import Duskis.engine.Controller;
-import Duskis.engine.Paddle;
+import duskis.engine.Action;
+import duskis.engine.Ball;
+import duskis.engine.BrickBreakerEngine;
+import duskis.engine.Controller;
+import duskis.engine.Paddle;
 
 import java.util.Random;
 

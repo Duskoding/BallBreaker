@@ -1,4 +1,4 @@
-package Duskis.sim;
+package duskis.sim;
 
 /** How a single headless game ended. */
 public record GameResult(Outcome outcome, int score, int bricksBroken, long steps) {

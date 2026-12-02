@@ -4,9 +4,9 @@ A brick breaker game built in Java, split into three packages:
 
 | Package | What it is | Uses GUI code? |
 |---|---|---|
-| `Duskis.engine` | All game rules. `BrickBreakerEngine.step(Action)` advances one 1/60 s tick. | No |
-| `Duskis.sim` | Runs games with no window, as fast as possible (`HeadlessRunner`), plus a scripted `TrackingBot`. | No |
-| `Duskis.gui` | The Swing window: draws the engine and reads the keyboard. | Yes |
+| `duskis.engine` | All game rules. `BrickBreakerEngine.step(Action)` advances one 1/60 s tick. | No |
+| `duskis.sim` | Runs games with no window, as fast as possible (`HeadlessRunner`), plus a scripted `TrackingBot`. | No |
+| `duskis.gui` | The Swing window: draws the engine and reads the keyboard. | Yes |
 
 Anything that plays the game (keyboard, bot, a future AI) implements `Controller`,
 so the same engine runs with or without the GUI. A test enforces that `engine`

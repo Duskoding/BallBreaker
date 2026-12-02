@@ -1,9 +1,9 @@
-package Duskis.sim;
+package duskis.sim;
 
-import Duskis.engine.BrickBreakerEngine;
-import Duskis.engine.Controller;
-import Duskis.engine.GameConfig;
-import Duskis.engine.GameStatus;
+import duskis.engine.BrickBreakerEngine;
+import duskis.engine.Controller;
+import duskis.engine.GameConfig;
+import duskis.engine.GameStatus;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -1,4 +1,4 @@
-package Duskis.engine;
+package duskis.engine;
 
 /**
  * Anything that can play the game: a human at the keyboard, a scripted bot, or (later) an AI.

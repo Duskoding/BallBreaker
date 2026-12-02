@@ -1,9 +1,9 @@
-package Duskis.sim;
+package duskis.sim;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import Duskis.engine.GameConfig;
+import duskis.engine.GameConfig;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class HeadlessRunnerTest {
 
     @Test
-    void playsAThousandGamesWithoutAWindow() {
+    void playsThousandGamesWithoutWindow() {
         HeadlessRunner runner = new HeadlessRunner(new GameConfig(), HeadlessRunner.DEFAULT_MAX_STEPS);
         List<GameResult> results = runner.playMany(new TrackingBot(1), 1000);
         assertEquals(1000, results.size());
@@ -41,10 +41,10 @@ class HeadlessRunnerTest {
     @Test
     void engineAndSimulationHaveNoGuiCode() throws IOException {
         for (String pkg : List.of("engine", "sim")) {
-            try (Stream<Path> files = Files.walk(Path.of("src/main/java/Duskis", pkg))) {
+            try (Stream<Path> files = Files.walk(Path.of("src/main/java/duskis", pkg))) {
                 for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
                     String source = Files.readString(file);
-                    for (String banned : List.of("java.awt", "javax.swing", "Duskis.gui")) {
+                    for (String banned : List.of("java.awt", "javax.swing", "duskis.gui")) {
                         assertTrue(!source.contains(banned), file + " must not use " + banned);
                     }
                 }

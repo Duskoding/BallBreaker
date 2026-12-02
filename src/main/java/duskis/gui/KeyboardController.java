@@ -1,8 +1,8 @@
-package Duskis.gui;
+package duskis.gui;
 
-import Duskis.engine.Action;
-import Duskis.engine.BrickBreakerEngine;
-import Duskis.engine.Controller;
+import duskis.engine.Action;
+import duskis.engine.BrickBreakerEngine;
+import duskis.engine.Controller;
 
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;

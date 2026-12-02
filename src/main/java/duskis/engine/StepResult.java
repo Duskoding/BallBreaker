@@ -1,4 +1,4 @@
-package Duskis.engine;
+package duskis.engine;
 
 /** What happened during one call to {@link BrickBreakerEngine#step(Action)}. */
 public record StepResult(

@@ -1,17 +1,17 @@
-package Duskis;
+package duskis;
 
-import Duskis.engine.BrickBreakerEngine;
-import Duskis.engine.Controller;
-import Duskis.gui.GamePanel;
-import Duskis.gui.KeyboardController;
-import Duskis.sim.TrackingBot;
+import duskis.engine.BrickBreakerEngine;
+import duskis.engine.Controller;
+import duskis.gui.GamePanel;
+import duskis.gui.KeyboardController;
+import duskis.sim.TrackingBot;
 
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
 /**
  * Opens the game window. Pass {@code --bot} to watch the scripted bot play instead of playing
- * yourself. To play many games with no window, use {@link Duskis.sim.HeadlessRunner} instead.
+ * yourself. To play many games with no window, use {@link duskis.sim.HeadlessRunner} instead.
  */
 public class Main {
     public static void main(String[] args) {

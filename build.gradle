@@ -3,7 +3,7 @@ plugins {
     id 'application'
 }
 
-group = 'Duskis'
+group = 'duskis'
 version = '1.0-SNAPSHOT'
 
 repositories {
@@ -22,7 +22,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 application {
-    mainClass = 'Duskis.Main'
+    mainClass = 'duskis.Main'
 }
 
 test {
@@ -34,7 +34,7 @@ tasks.register('runHeadless', JavaExec) {
     group = 'application'
     description = 'Plays many games with no GUI and prints a summary.'
     classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'Duskis.sim.HeadlessRunner'
+    mainClass = 'duskis.sim.HeadlessRunner'
     // Guarantees no window can be opened; anything that tried would throw.
     systemProperty 'java.awt.headless', 'true'
 }
