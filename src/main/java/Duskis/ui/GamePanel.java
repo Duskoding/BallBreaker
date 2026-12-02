@@ -36,7 +36,6 @@ public final class GamePanel extends JPanel {
     private final BrickBreakerEngine engine;
     private boolean leftHeld;
     private boolean rightHeld;
-    private boolean launchPressed;
 
     public GamePanel(BrickBreakerEngine engine) {
         this.engine = engine;
@@ -51,10 +50,7 @@ public final class GamePanel extends JPanel {
 
     private void tick() {
         Action action = Action.NONE;
-        if (launchPressed) {
-            action = Action.LAUNCH;
-            launchPressed = false;
-        } else if (leftHeld && !rightHeld) {
+        if (leftHeld && !rightHeld) {
             action = Action.LEFT;
         } else if (rightHeld && !leftHeld) {
             action = Action.RIGHT;
@@ -113,7 +109,6 @@ public final class GamePanel extends JPanel {
         g2.drawString(lives, getWidth() - 20 - g2.getFontMetrics().stringWidth(lives), 30);
 
         String message = switch (engine.status()) {
-            case READY -> "Press SPACE to launch";
             case WON -> "You win!  Press R to play again";
             case GAME_OVER -> "Game over  Press R to play again";
             default -> null;
@@ -132,7 +127,6 @@ public final class GamePanel extends JPanel {
             switch (e.getKeyCode()) {
                 case KeyEvent.VK_LEFT, KeyEvent.VK_A -> leftHeld = true;
                 case KeyEvent.VK_RIGHT, KeyEvent.VK_D -> rightHeld = true;
-                case KeyEvent.VK_SPACE -> launchPressed = true;
                 case KeyEvent.VK_R -> {
                     if (engine.status() == GameStatus.WON || engine.status() == GameStatus.GAME_OVER) {
                         engine.reset();

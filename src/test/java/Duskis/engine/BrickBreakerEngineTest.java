@@ -13,7 +13,6 @@ class BrickBreakerEngineTest {
         GameConfig config = new GameConfig();
         config.brickRows = 0;
         BrickBreakerEngine engine = new BrickBreakerEngine(config);
-        engine.step(Action.LAUNCH);
         Ball ball = engine.ball();
         ball.x = hitX;
         ball.y = engine.paddle().y - 40;
@@ -52,7 +51,6 @@ class BrickBreakerEngineTest {
         GameConfig config = new GameConfig();
         config.brickRows = 0;
         BrickBreakerEngine engine = new BrickBreakerEngine(config);
-        engine.step(Action.LAUNCH);
         Ball ball = engine.ball();
         ball.x = engine.paddle().x + 30;
         ball.y = engine.paddle().y - 40;
@@ -66,16 +64,16 @@ class BrickBreakerEngineTest {
     }
 
     @Test
-    void ballWaitsOnPaddleUntilLaunch() {
+    void ballStartsMovingImmediately() {
         BrickBreakerEngine engine = new BrickBreakerEngine();
-        engine.step(Action.RIGHT);
-        assertEquals(GameStatus.READY, engine.status());
-        assertEquals(engine.paddle().x, engine.ball().x, EPS);
-
-        engine.step(Action.LAUNCH);
         assertEquals(GameStatus.PLAYING, engine.status());
+        assertEquals(engine.paddle().x, engine.ball().x, EPS);
         assertEquals(0, engine.ball().vx, EPS);
         assertTrue(engine.ball().vy < 0);
+
+        double startY = engine.ball().y;
+        engine.step(Action.NONE);
+        assertTrue(engine.ball().y < startY, "ball should already be moving up");
     }
 
     @Test
@@ -92,7 +90,6 @@ class BrickBreakerEngineTest {
         GameConfig config = new GameConfig();
         config.brickRows = 0;
         BrickBreakerEngine engine = new BrickBreakerEngine(config);
-        engine.step(Action.LAUNCH);
         Ball ball = engine.ball();
         ball.x = 20;
         ball.y = 300;
@@ -105,10 +102,9 @@ class BrickBreakerEngineTest {
     }
 
     @Test
-    void launchingStraightUpBreaksABrick() {
+    void firstServeBreaksABrick() {
         BrickBreakerEngine engine = new BrickBreakerEngine();
         int total = engine.bricksRemaining();
-        engine.step(Action.LAUNCH);
         int broken = 0;
         for (int i = 0; i < 120 && broken == 0; i++) {
             broken += engine.step(Action.NONE).bricksBroken();
@@ -124,7 +120,6 @@ class BrickBreakerEngineTest {
         GameConfig config = new GameConfig();
         config.brickRows = 0;
         BrickBreakerEngine engine = new BrickBreakerEngine(config);
-        engine.step(Action.LAUNCH);
         Ball ball = engine.ball();
         ball.x = 20;
         ball.y = engine.paddle().y + 30;
@@ -139,7 +134,9 @@ class BrickBreakerEngineTest {
         }
         assertTrue(result.lifeLost());
         assertEquals(config.startingLives - 1, engine.lives());
-        assertEquals(GameStatus.READY, engine.status());
+        // The next ball is served straight away.
+        assertEquals(GameStatus.PLAYING, engine.status());
+        assertTrue(engine.ball().vy < 0);
     }
 
     @Test
@@ -147,7 +144,6 @@ class BrickBreakerEngineTest {
         GameConfig config = new GameConfig();
         config.startingLives = 1;
         BrickBreakerEngine engine = new BrickBreakerEngine(config);
-        engine.step(Action.LAUNCH);
         StepResult result = null;
         // Park the paddle in the corner so the straight-up ball eventually falls past it.
         for (int i = 0; i < 10_000; i++) {
@@ -158,12 +154,12 @@ class BrickBreakerEngineTest {
         }
         assertTrue(result.done());
         assertEquals(GameStatus.GAME_OVER, engine.status());
-        assertTrue(engine.step(Action.LAUNCH).done());
+        assertTrue(engine.step(Action.NONE).done());
     }
 
     @Test
     void simulationIsDeterministic() {
-        Action[] script = {Action.LAUNCH, Action.LEFT, Action.RIGHT, Action.NONE};
+        Action[] script = {Action.LEFT, Action.RIGHT, Action.NONE};
         BrickBreakerEngine a = new BrickBreakerEngine();
         BrickBreakerEngine b = new BrickBreakerEngine();
         for (int i = 0; i < 5_000; i++) {
@@ -186,13 +182,8 @@ class BrickBreakerEngineTest {
         // Simple bot: aim slightly off-centre so the ball sweeps across the bricks.
         for (int i = 0; i < 200_000 && engine.status() != GameStatus.WON
                 && engine.status() != GameStatus.GAME_OVER; i++) {
-            Action act;
-            if (engine.status() == GameStatus.READY) {
-                act = Action.LAUNCH;
-            } else {
-                double target = ball.x + ((i / 600) % 2 == 0 ? 25 : -25);
-                act = target < p.x - 4 ? Action.LEFT : target > p.x + 4 ? Action.RIGHT : Action.NONE;
-            }
+            double target = ball.x + ((i / 600) % 2 == 0 ? 25 : -25);
+            Action act = target < p.x - 4 ? Action.LEFT : target > p.x + 4 ? Action.RIGHT : Action.NONE;
             engine.step(act);
         }
         assertEquals(GameStatus.WON, engine.status(), "bricks left: " + engine.bricksRemaining());

@@ -42,7 +42,7 @@ public final class BrickBreakerEngine {
         score = 0;
         lives = config.startingLives;
         stepCount = 0;
-        placeBallOnPaddle();
+        serveBall();
     }
 
     private void buildBricks() {
@@ -61,16 +61,12 @@ public final class BrickBreakerEngine {
         bricksRemaining = bricks.size();
     }
 
-    private void placeBallOnPaddle() {
-        status = GameStatus.READY;
-        ball.vx = 0;
-        ball.vy = 0;
-        stickBallToPaddle();
-    }
-
-    private void stickBallToPaddle() {
+    /** Put the ball on the centre of the paddle and send it straight up right away. */
+    private void serveBall() {
         ball.x = paddle.x;
         ball.y = paddle.y - ball.radius;
+        setVelocityFromAngle(0);
+        status = GameStatus.PLAYING;
     }
 
     /** Advance the game by one fixed timestep. */
@@ -81,15 +77,6 @@ public final class BrickBreakerEngine {
         stepCount++;
 
         movePaddle(action);
-
-        if (status == GameStatus.READY) {
-            stickBallToPaddle();
-            if (action == Action.LAUNCH) {
-                launchBall();
-            }
-            return new StepResult(0, 0, false, false, false, status);
-        }
-
         return moveBall();
     }
 
@@ -98,12 +85,6 @@ public final class BrickBreakerEngine {
         paddle.x += dir * config.paddleSpeed * config.dt;
         double half = paddle.width / 2;
         paddle.x = Math.max(half, Math.min(config.width - half, paddle.x));
-    }
-
-    private void launchBall() {
-        // Launch as if the ball were hit by the centre of the paddle: straight up.
-        setVelocityFromAngle(0);
-        status = GameStatus.PLAYING;
     }
 
     private void setVelocityFromAngle(double angleFromVertical) {
@@ -253,7 +234,7 @@ public final class BrickBreakerEngine {
         if (gameOver) {
             status = GameStatus.GAME_OVER;
         } else {
-            placeBallOnPaddle();
+            serveBall();
         }
         return new StepResult(broken, points, paddleHit, true, gameOver, status);
     }

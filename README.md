@@ -15,7 +15,7 @@ linear in between (e.g. halfway to the edge = 30°). Tune it with `GameConfig.ma
 ./gradlew run
 ```
 
-Controls: ←/→ or A/D to move, Space to launch, R to restart after win/game over.
+Controls: ←/→ or A/D to move, R to restart after win/game over.
 
 #### Test
 
