@@ -26,12 +26,10 @@ linear in between (e.g. halfway to the edge = 30°). Tune it with `GameConfig.ma
 
 Controls: ←/→ or A/D to move, R to restart after win/game over.
 
-**AI takeover:** when you're not pressing anything, the trained AI
-(`src/main/resources/best.nnet`) plays for you. Press ←/→ to take control back;
-after 1 second with no keys pressed, the AI takes over again.
-
 Other modes:
-- `./gradlew run --args="--keys"`: keyboard only, no AI
+- `./gradlew run --args="--assist"`: AI takeover. When you're not pressing anything, the
+  trained AI (`src/main/resources/best.nnet`) plays; ←/→ takes control back, and it
+  returns after 1 s idle. Off by default until the AI plays better.
 - `./gradlew run --args="--ai"`: watch the AI play (or `--ai some.nnet` for another network)
 - `./gradlew run --args="--bot"`: watch the scripted bot
 
