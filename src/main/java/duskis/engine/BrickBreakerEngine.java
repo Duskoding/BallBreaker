@@ -26,6 +26,7 @@ public final class BrickBreakerEngine {
     private int score;
     private int lives;
     private long stepCount;
+    private int paddleHitsSinceBrick;
     private GameStatus status;
 
     public BrickBreakerEngine() {
@@ -47,6 +48,7 @@ public final class BrickBreakerEngine {
         score = 0;
         lives = config.startingLives;
         stepCount = 0;
+        paddleHitsSinceBrick = 0;
         serveBall();
     }
 
@@ -76,7 +78,7 @@ public final class BrickBreakerEngine {
             double y = config.brickTopOffset + row * (config.brickHeight + config.brickGap);
             for (int col = 0; col < config.brickColumns; col++) {
                 double x = config.brickSideMargin + col * (brickWidth + config.brickGap);
-                bricks.add(new Brick(x, y, brickWidth, config.brickHeight, row, points));
+                bricks.add(new Brick(x, y, brickWidth, config.brickHeight, row, col, points));
             }
         }
         bricksRemaining = bricks.size();
@@ -135,11 +137,13 @@ public final class BrickBreakerEngine {
             Brick hit = collideWithBricks();
             if (hit != null) {
                 broken++;
+                paddleHitsSinceBrick = 0;
                 points += hit.points;
             }
 
             if (collideWithPaddle()) {
                 paddleHit = true;
+                paddleHitsSinceBrick++;
             }
 
             if (ball.y - ball.radius > config.height) {
@@ -286,6 +290,22 @@ public final class BrickBreakerEngine {
 
     public int lives() {
         return lives;
+    }
+
+    /** How many times the ball has hit the paddle since a brick was last broken. */
+    public int paddleHitsSinceBrick() {
+        return paddleHitsSinceBrick;
+    }
+
+    /** Number of bricks still standing in the given column. */
+    public int bricksLeftInColumn(int column) {
+        int count = 0;
+        for (Brick b : bricks) {
+            if (b.alive && b.column == column) {
+                count++;
+            }
+        }
+        return count;
     }
 
     public long stepCount() {

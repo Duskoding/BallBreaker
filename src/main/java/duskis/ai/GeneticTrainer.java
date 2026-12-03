@@ -49,7 +49,7 @@ public final class GeneticTrainer {
 
     /** Run every generation, pick the champion, and return the results. */
     public TrainingResult train(Consumer<GenerationStats> onGeneration) {
-        int genes = NetworkFactory.weightCount(ga.hiddenNeurons);
+        int genes = NetworkFactory.weightCount(ga.hiddenNeurons, ga.inputSet, game);
         double[][] population = new double[ga.populationSize][];
         for (int i = 0; i < population.length; i++) {
             population[i] = randomGenome(genes);
@@ -61,8 +61,9 @@ public final class GeneticTrainer {
         ThreadLocal<Worker> workers = ThreadLocal.withInitial(Worker::new);
         try {
             for (int gen = 1; gen <= ga.generations; gen++) {
-                long[] seeds = randomSeeds(ga.gamesPerNetwork);
-                Score[] scores = evaluateAll(population, seeds, pool, workers);
+                boolean drills = gen <= ga.drillGenerations;
+                long[] seeds = randomSeeds(drills ? ga.drillsPerNetwork : ga.gamesPerNetwork);
+                Score[] scores = evaluateAll(population, seeds, drills, pool, workers);
                 Integer[] ranking = rank(scores);
 
                 double average = Arrays.stream(scores).mapToDouble(Score::fitness).average().orElse(0);
@@ -86,7 +87,7 @@ public final class GeneticTrainer {
                                         ThreadLocal<Worker> workers) {
         long[] seeds = randomSeeds(ga.validationGames);
         double[][] candidates = history.stream().map(GenerationStats::bestWeights).toArray(double[][]::new);
-        Score[] scores = evaluateAll(candidates, seeds, pool, workers);
+        Score[] scores = evaluateAll(candidates, seeds, false, pool, workers);
         int best = 0;
         for (int i = 1; i < scores.length; i++) {
             // Later generations win ties.
@@ -97,11 +98,11 @@ public final class GeneticTrainer {
         return new TrainingResult(history, candidates[best].clone(), history.get(best).generation(), scores[best]);
     }
 
-    private Score[] evaluateAll(double[][] population, long[] seeds, ExecutorService pool,
+    private Score[] evaluateAll(double[][] population, long[] seeds, boolean drills, ExecutorService pool,
                                 ThreadLocal<Worker> workers) {
         List<Future<Score>> futures = new ArrayList<>(population.length);
         for (double[] genome : population) {
-            Callable<Score> task = () -> workers.get().evaluate(genome, seeds);
+            Callable<Score> task = () -> workers.get().evaluate(genome, seeds, drills);
             futures.add(pool.submit(task));
         }
         Score[] scores = new Score[population.length];
@@ -186,24 +187,33 @@ public final class GeneticTrainer {
         return seeds;
     }
 
-    /** Builds a Neuroph network from a genome. */
+    /** Builds a Neuroph network (original 6 inputs) from a genome. */
     public static NeuralNetwork<?> toNetwork(double[] genome, int hiddenNeurons) {
         NeuralNetwork<?> network = NetworkFactory.create(hiddenNeurons);
         network.setWeights(genome);
         return network;
     }
 
+    /** Builds a Neuroph network from a genome trained with these settings. */
+    public static NeuralNetwork<?> toNetwork(double[] genome, GaConfig ga, GameConfig game) {
+        NeuralNetwork<?> network = NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game);
+        network.setWeights(genome);
+        return network;
+    }
+
     /** One per thread: a reusable network, controller and engine. */
     private final class Worker {
-        private final NeuralNetwork<?> network = NetworkFactory.create(ga.hiddenNeurons);
+        private final NeuralNetwork<?> network = NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game);
         private final NeuralController controller = new NeuralController(network);
-        private final FitnessEvaluator evaluator = new FitnessEvaluator(new BrickBreakerEngine(game));
+        private final BrickBreakerEngine engine = new BrickBreakerEngine(game);
+        private final FitnessEvaluator evaluator = new FitnessEvaluator(engine, ga.rules);
+        private final CatchDrill drill = new CatchDrill(engine);
 
-        Score evaluate(double[] genome, long[] seeds) {
+        Score evaluate(double[] genome, long[] seeds, boolean drills) {
             network.setWeights(genome);
             List<Evaluation> games = new ArrayList<>(seeds.length);
             for (long seed : seeds) {
-                games.add(evaluator.play(controller, seed));
+                games.add(drills ? drill.evaluate(controller, seed) : evaluator.play(controller, seed));
             }
             return Score.of(games);
         }
@@ -221,20 +231,21 @@ public final class GeneticTrainer {
         if (args.length > 2) {
             ga.gamesPerNetwork = Integer.parseInt(args[2]);
         }
+        GameConfig game = new GameConfig();
         System.out.printf(Locale.ROOT,
                 "Training %d networks x %d generations, %d games each (%d hidden neurons, %d weights, %d threads)%n",
                 ga.populationSize, ga.generations, ga.gamesPerNetwork, ga.hiddenNeurons,
-                NetworkFactory.weightCount(ga.hiddenNeurons), ga.threads);
+                NetworkFactory.weightCount(ga.hiddenNeurons, ga.inputSet, game), ga.threads);
 
         long start = System.nanoTime();
-        TrainingResult result = new GeneticTrainer(ga, new GameConfig()).train(stats -> {
+        TrainingResult result = new GeneticTrainer(ga, game).train(stats -> {
             Score b = stats.best();
             System.out.printf(Locale.ROOT,
                     "gen %2d | best %7.1f (bricks %4.1f, paddle hits %4.1f) | avg %7.1f | %5.1f s%n",
                     stats.generation(), b.fitness(), b.bricksHit(), b.paddleHits(),
                     stats.averageFitness(), (System.nanoTime() - start) / 1e9);
             if (ga.saveBestTo != null) {
-                toNetwork(stats.bestWeights(), ga.hiddenNeurons).save(ga.saveBestTo);
+                toNetwork(stats.bestWeights(), ga, game).save(ga.saveBestTo);
             }
         });
 
@@ -243,7 +254,7 @@ public final class GeneticTrainer {
                 "Champion: generation %d, over %d new games: avg fitness %.1f (bricks %.1f, paddle hits %.1f)%n",
                 result.championGeneration(), ga.validationGames, c.fitness(), c.bricksHit(), c.paddleHits());
         if (ga.saveBestTo != null) {
-            toNetwork(result.champion(), ga.hiddenNeurons).save(ga.saveBestTo);
+            toNetwork(result.champion(), ga, game).save(ga.saveBestTo);
             System.out.println("Saved to " + ga.saveBestTo
                     + ". To make it the AI that ships with the game, copy it to src/main/resources/best.nnet");
         }

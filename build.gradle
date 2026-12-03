@@ -56,3 +56,12 @@ tasks.register('train', JavaExec) {
     mainClass = 'duskis.ai.GeneticTrainer'
     systemProperty 'java.awt.headless', 'true'
 }
+
+// Compare training setups: ./gradlew experiments --args="'name key=value ...' ..."
+tasks.register('experiments', JavaExec) {
+    group = 'application'
+    description = 'Trains and tests several genetic algorithm setups; appends results to experiments.md.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.ai.Experiments'
+    systemProperty 'java.awt.headless', 'true'
+}

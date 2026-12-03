@@ -53,3 +53,4 @@ build/
 # Trained networks
 *.nnet
 !src/main/resources/best.nnet
+experiments.md
