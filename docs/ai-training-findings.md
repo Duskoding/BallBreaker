@@ -119,8 +119,103 @@ Later, for **aiming** (these change the inputs, so they belong to the next stage
 
 - **Test games:** every row was scored on the same 500 random paddle starts. These were
   not used in training.
-- **Training runs:** about 40 s each on a 4-core machine.
+- **Training runs:** about 40 s each on a 4-core machine (15–200 s in the teaching experiments).
 - **Bug fixed along the way:** nearby seeds (1000, 1001, …) gave almost identical paddle
   starts, because `java.util.Random` produces near-identical first numbers for
   consecutive seeds. The engine now scrambles the seed in `reset(seed)`. This affected
   only one comparison run before the fix, never training.
+
+## Teaching experiments (branch `GenAlgTest`)
+
+We tried every option above, plus a new one (G, catching drills). Each setup was trained
+3 times with different GA seeds, always with **1000 networks × 30 generations**. Every
+champion was then tested the same way:
+
+- **Catch drill (the key number):** 1000 times, the paddle starts at a random spot and
+  the ball is dropped from a random spot at a random downward angle. The score is the
+  share it catches.
+  - Standing still catches 15.6%, by luck.
+  - A perfect hand-written follower catches 89.5%. Some drops can't be reached in time.
+- **Full games:** the same 500 random starts, scored with the original rules.
+
+Full per-seed results are in [`teaching-experiments-results.md`](teaching-experiments-results.md).
+To rerun them: `./gradlew experiments --args="'name key=value ...'"`.
+
+### Results (average of 3 GA seeds)
+
+| Setup | Catch drill | Misses / game | Bricks / game | Lost all lives | Won |
+|---|---|---|---|---|---|
+| *Stand still (reference)* | *15.6%* | *0.00* | *6.9* | *0%* | *0%* |
+| *Scripted bot (reference)* | *89.5%* | *0.00* | *56.8* | *0%* | *31%* |
+| Original rules | 15.6% | 2.86 | 23.6 | 91% | 0% |
+| A. Lost life −200 | 14.7% | 2.50 | 22.3 | 69% | 0% |
+| A. Lost life −500 | 17.7% | 2.08 | 21.0 | 40% | 0% |
+| B. Paddle hit 100 | 15.6% | 2.55 | 24.5 | 68% | 0% |
+| A+B. Paddle hit 100, lost life −200 | 16.4% | 2.63 | 23.1 | 73% | 0% |
+| C. Stop after 20 hits | 48.3% (61, 17, 67) | 2.49 | 29.9 | 70% | 1% |
+| C. Stop after 40 hits | 39.3% (18, 84, 16) | 2.05 | 29.6 | 50% | 2% |
+| C. Stop 20 + start weights ±5 | 15.8% | 2.14 | 21.4 | 43% | 0% |
+| D. Lost life −200 + stop 20 | 14.0% | 2.45 | 22.4 | 66% | 0% |
+| E. "Hits since brick" input + stop 20 | 15.7% | 0.81 | 8.9 | 1% | 0% |
+| F. "Bricks per column" inputs + stop 20 | 14.9% | 1.31 | 11.8 | 24% | 0% |
+| **G. 30 generations of catch drills** (20 per network) | **69.3%** | 2.40 | 25.5 | 63% | 2% |
+| G. Same, GA seeds 1, 2, 3 | 56.7% | 2.96 | 17.3 | 97% | 0% |
+| **G. Drills, 40 per network** | **76.7%** (89.5, 75, 65) | 1.86 | 34.8 | 57% | 7% |
+| G. Drills, 16 hidden neurons | 63.6% | 2.76 | 21.4 | 84% | 0% |
+| G. Drills, start weights ±5 | 63.2% | 2.15 | 25.5 | 53% | 0% |
+| G. Drills, 40 per network + start weights ±5 | 60.2% | 2.87 | 16.4 | 91% | 0% |
+| G then games: 10 drill generations, then 20 game generations | 46.9% | 2.67 | 27.1 | 82% | 0% |
+| G then C: same, with stop after 20 | 16.2% | 2.67 | 26.4 | 79% | 0% |
+
+### What we learned
+
+1. **Normal games can't teach catching, whatever the scoring.** The serve always goes
+   straight up, and bricks only reverse the ball's vertical direction. A paddle that
+   never moves therefore gets the ball straight back every time and never misses. The
+   only thing that ever causes a miss is moving. Games punish moving, so evolution
+   settles on standing still.
+   - A (penalising misses) made this worse: networks missed less by standing still more,
+     and bricks went down.
+   - E and F (extra inputs) went the same way: the networks stood still (0.8–1.3 misses,
+     9–12 bricks).
+2. **Loosening the stop rule (C) sometimes works, but it's a gamble.** Some seeds learned
+   to catch very well (84%), while others learned nothing (16–18%). It is also 2–4×
+   slower to train.
+3. **Catching drills (G) work every time.** All 18 drill-trained runs learned to catch
+   (49%–89.5%), against 15.6% for the original setup.
+   - **The 6 original inputs are enough to learn catching.** What was missing was a
+     training task that rewards it.
+   - Drill training is also the fastest: 15–30 s per run, against 40–200 s.
+4. **Going back to games afterwards mostly undoes it.** With 10 drill generations
+   followed by 20 game generations:
+   - With the original rules, catching ended at 15%, 49% and 77% for the three seeds.
+   - With stop-after-20, it fell to about 16% for all three.
+
+   Pure drill training averaged 69%. The games reward standing still again.
+5. **Drills don't yet turn into reliable game play.** Even good drill catchers often lose
+   all their lives in real games (57% on average), except the best one. Real game balls
+   come off bricks higher up and at different speeds and angles than the drill drops.
+
+### Best result
+
+**Catch drills for all 30 generations, 40 drills per network, GA seed 42:**
+`./gradlew train --args="drillGens=30 drills=40"`.
+
+- **Catching:** 89.5%, the same as a perfect hand-written follower.
+- **Games:** 0 misses in 500 games, 55.4 bricks per game, wins 21% of games.
+- **Original fitness:** 5,959. The original setup reached 2,544.
+
+This network is bundled on `GenAlgTest` as `src/main/resources/best.nnet`.
+
+**Caution:** with the same settings, seeds 7 and 99 catch 75% and 65% and still lose
+balls in games. The method is reliable; how good the very best network is still depends
+on the seed.
+
+### Suggested next steps
+
+- **Make drills more like real games:** drop the ball from different heights (up to just
+  under the bricks) and at the speeds and angles that brick bounces produce. This should
+  close the gap between catching drills and playing games.
+- **Then teach aiming:** once catching is solid, train on games while still mixing in some
+  drills, so catching isn't forgotten. Then try the E/F inputs and the stop-rule changes
+  for aiming.

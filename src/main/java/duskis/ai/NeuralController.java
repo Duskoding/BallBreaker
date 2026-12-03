@@ -40,6 +40,7 @@ public final class NeuralController implements Controller {
         network.calculate();
         return toAction(network.getOutput());
     }
+
     /** Pick the move for the strongest output. Ties go to the earlier output. */
     public static Action toAction(double[] outputs) {
         int best = 0;

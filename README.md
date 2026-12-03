@@ -71,6 +71,10 @@ Plays the games back to back with no window and prints wins, scores and speed
 - **Each generation:** the top 10 are kept unchanged. The rest are children of two
   tournament-selected parents (best of 5), with uniform crossover and Gaussian
   mutation (10% of weights, σ 0.3). Settings are in `GaConfig`.
+- **Teaching experiments:** `./gradlew experiments --args="'name key=value ...'"` trains and
+  tests setups side by side. Keys include `stop`, `life`, `paddle`, `drillGens`, `drills`,
+  `inputs`, `seeds`. Findings are in `docs/ai-training-findings.md`. The bundled network on
+  `GenAlgTest` was trained with `./gradlew train --args="drillGens=30 drills=40"`.
 - **Picking the best:** at the end, every generation's winner plays the same 100
   fresh games and the best average is saved to `best.nnet` (git-ignored).
   To make it the AI that ships with the game, copy it to `src/main/resources/best.nnet`.

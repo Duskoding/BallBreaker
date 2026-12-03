@@ -30,12 +30,17 @@ class TrainingOptionsTest {
     void evaluatorCountsMissedBalls() {
         TrainingRules rules = new TrainingRules();
         rules.pointsPerLifeLost = -200;
-        // Running into the left wall and staying there drops every ball that isn't served there.
+        // From the centre, run to the left wall: the first serve comes down where the paddle was
+        // and is missed. The next serve starts at the wall, where the paddle can't move away, so
+        // it bounces straight up and down until the 5-hit rule stops the game.
+        GameConfig centred = new GameConfig();
+        centred.randomPaddleStart = false;
         Controller runLeft = game -> Action.LEFT;
-        Evaluation e = new FitnessEvaluator(new BrickBreakerEngine(), rules).play(runLeft, 3);
-        assertEquals(Evaluation.StopReason.OUT_OF_LIVES, e.stopReason());
-        assertEquals(3, e.livesLost());
-        assertEquals(rules.fitness(e.bricksHit(), e.paddleHits(), 3), e.fitness());
+        Evaluation e = new FitnessEvaluator(new BrickBreakerEngine(centred), rules).play(runLeft, 0);
+        assertEquals(1, e.livesLost());
+        assertEquals(Evaluation.StopReason.NO_PROGRESS, e.stopReason());
+        assertEquals(rules.fitness(e.bricksHit(), e.paddleHits(), 1), e.fitness());
+        assertTrue(e.fitness() < Evaluation.fitness(e.bricksHit(), e.paddleHits()));
     }
 
     @Test

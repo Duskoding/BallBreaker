@@ -219,23 +219,40 @@ public final class GeneticTrainer {
         }
     }
 
-    /** {@code ./gradlew train} or {@code ./gradlew train --args="<population> <generations> <games>"}. */
+    /**
+     * {@code ./gradlew train}, {@code ./gradlew train --args="<population> <generations> <games>"}, or with
+     * settings such as {@code ./gradlew train --args="drillGens=30 seed=7"}.
+     */
     public static void main(String[] args) {
         GaConfig ga = new GaConfig();
-        if (args.length > 0) {
-            ga.populationSize = Integer.parseInt(args[0]);
-        }
-        if (args.length > 1) {
-            ga.generations = Integer.parseInt(args[1]);
-        }
-        if (args.length > 2) {
-            ga.gamesPerNetwork = Integer.parseInt(args[2]);
+        // Positional: population, generations, games per network. Or key=value settings,
+        // the same keys as Experiments (e.g. drillGens=30 stop=20 seed=7).
+        int position = 0;
+        for (String arg : args) {
+            if (arg.contains("=")) {
+                String[] kv = arg.split("=", 2);
+                if (kv[0].equals("seed")) {
+                    ga.seed = Long.parseLong(kv[1]);
+                } else {
+                    Experiments.apply(ga, kv[0], kv[1]);
+                }
+                continue;
+            }
+            int value = Integer.parseInt(arg);
+            switch (position++) {
+                case 0 -> ga.populationSize = value;
+                case 1 -> ga.generations = value;
+                default -> ga.gamesPerNetwork = value;
+            }
         }
         GameConfig game = new GameConfig();
         System.out.printf(Locale.ROOT,
                 "Training %d networks x %d generations, %d games each (%d hidden neurons, %d weights, %d threads)%n",
                 ga.populationSize, ga.generations, ga.gamesPerNetwork, ga.hiddenNeurons,
                 NetworkFactory.weightCount(ga.hiddenNeurons, ga.inputSet, game), ga.threads);
+        System.out.println("Inputs: " + ga.inputSet + " | rules: " + ga.rules
+                + (ga.drillGenerations > 0 ? " | first " + ga.drillGenerations + " generations: catch drills ("
+                + ga.drillsPerNetwork + " per network)" : ""));
 
         long start = System.nanoTime();
         TrainingResult result = new GeneticTrainer(ga, game).train(stats -> {
