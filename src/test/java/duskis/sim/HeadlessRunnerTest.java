@@ -37,10 +37,10 @@ class HeadlessRunnerTest {
         assertTrue(results.stream().map(GameResult::steps).distinct().count() > 1);
     }
 
-    /** The engine and the headless runner must never depend on GUI code (AWT, Swing, or our gui package). */
+    /** The engine, headless runner and AI training must never depend on GUI code (AWT, Swing, or our gui package). */
     @Test
     void engineAndSimulationHaveNoGuiCode() throws IOException {
-        for (String pkg : List.of("engine", "sim")) {
+        for (String pkg : List.of("engine", "sim", "ai")) {
             try (Stream<Path> files = Files.walk(Path.of("src/main/java/duskis", pkg))) {
                 for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
                     String source = Files.readString(file);

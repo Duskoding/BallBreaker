@@ -23,6 +23,11 @@ public final class KeyboardController extends KeyAdapter implements Controller {
         return Action.NONE;
     }
 
+    /** True while left or right is held (even both at once, which cancels out). */
+    public boolean anyKeyHeld() {
+        return leftHeld || rightHeld;
+    }
+
     @Override
     public void keyPressed(KeyEvent e) {
         switch (e.getKeyCode()) {

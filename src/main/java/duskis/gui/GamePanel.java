@@ -45,6 +45,8 @@ public final class GamePanel extends JPanel {
         setFocusable(true);
         if (controller instanceof KeyListener keys) {
             addKeyListener(keys);
+        } else if (controller instanceof AssistController assist) {
+            addKeyListener(assist.keyboard());
         }
         addKeyListener(new RestartKey());
 
@@ -111,6 +113,12 @@ public final class GamePanel extends JPanel {
             case GAME_OVER -> "Game over  Press R to play again";
             default -> null;
         };
+        if (message == null && controller instanceof AssistController assist && assist.aiInControl()) {
+            g2.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
+            g2.setColor(new Color(0x7F8C8D));
+            String hint = "AI playing - press Left / Right to take over";
+            g2.drawString(hint, (getWidth() - g2.getFontMetrics().stringWidth(hint)) / 2, getHeight() - 8);
+        }
         if (message != null) {
             g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 22));
             FontMetrics fm = g2.getFontMetrics();

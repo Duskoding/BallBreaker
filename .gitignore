@@ -49,3 +49,7 @@ out/
 build/
 .DS_STORE
 **/apikey.properties
+
+# Trained networks
+*.nnet
+!src/main/resources/best.nnet

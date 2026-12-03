@@ -6,11 +6,12 @@ A brick breaker game built in Java, split into three packages:
 |---|---|---|
 | `duskis.engine` | All game rules. `BrickBreakerEngine.step(Action)` advances one 1/60 s tick. | No |
 | `duskis.sim` | Runs games with no window, as fast as possible (`HeadlessRunner`), plus a scripted `TrackingBot`. | No |
+| `duskis.ai` | Neuroph neural networks trained with a genetic algorithm (`GeneticTrainer`). | No |
 | `duskis.gui` | The Swing window: draws the engine and reads the keyboard. | Yes |
 
 Anything that plays the game (keyboard, bot, a future AI) implements `Controller`,
-so the same engine runs with or without the GUI. A test enforces that `engine`
-and `sim` never import GUI code.
+so the same engine runs with or without the GUI. A test enforces that `engine`,
+`sim` and `ai` never import GUI code.
 
 **Curved paddle:** the paddle is concave (dips in the middle). The ball leaves
 it based only on where it hits: straight up at the centre, 60° from vertical at
@@ -24,7 +25,15 @@ linear in between (e.g. halfway to the edge = 30°). Tune it with `GameConfig.ma
 ```
 
 Controls: ←/→ or A/D to move, R to restart after win/game over.
-Watch the bot play instead: `./gradlew run --args="--bot"`
+
+Other modes:
+- `./gradlew run --args="--assist"`: AI takeover. When you're not pressing anything, the
+  trained AI (`src/main/resources/best.nnet`) plays; ←/→ takes control back, and it
+  returns after 1 s idle. Off by default until the AI plays better.
+- `./gradlew run --args="--ai"`: watch the AI play (or `--ai some.nnet` for another network)
+- `./gradlew run --args="--bot"`: watch the scripted bot
+
+The paddle starts at a random spot each game; the ball serves straight up from it.
 
 #### Run without a GUI
 
@@ -41,3 +50,28 @@ Plays the games back to back with no window and prints wins, scores and speed
 ```
 ./gradlew test
 ```
+
+#### Train the AI (genetic algorithm)
+
+```
+./gradlew train                        # 1000 networks x 30 generations x 3 games
+./gradlew train --args="200 10 5"      # population, generations, games per network
+./gradlew run --args="--ai best.nnet"  # watch the network you just trained
+```
+
+- **Network** (Neuroph `MultiLayerPerceptron`, tanh): 6 inputs (ball x, ball y,
+  paddle x, paddle y, ball vx, ball vy, scaled to about -1..1), 8 hidden neurons,
+  3 outputs (left, right, stop). The biggest output is the move.
+- **Fitness:** bricks hit × 100 + paddle hits × 10.
+- **Random starts:** each network plays several games per generation (default 3)
+  and its fitness is the average. Every network in a generation gets the same
+  random paddle starts; they change every generation so it can't memorise one game.
+- **A game ends** when it's won, all lives are lost, or the ball hits the paddle
+  5 times in a row without breaking a brick.
+- **Each generation:** the top 10 are kept unchanged. The rest are children of two
+  tournament-selected parents (best of 5), with uniform crossover and Gaussian
+  mutation (10% of weights, σ 0.3). Settings are in `GaConfig`.
+- **Picking the best:** at the end, every generation's winner plays the same 100
+  fresh games and the best average is saved to `best.nnet` (git-ignored).
+  To make it the AI that ships with the game, copy it to `src/main/resources/best.nnet`.
+
