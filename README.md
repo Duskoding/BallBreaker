@@ -32,6 +32,14 @@ Other modes:
   returns after 1 s idle. Off by default until the AI plays better.
 - `./gradlew run --args="--ai"`: watch the AI play (or `--ai some.nnet` for another network)
 - `./gradlew run --args="--bot"`: watch the scripted bot
+- `./gradlew view`: **AI viewer**. Watch the trained AI play with its network drawn live
+  beside the game: every input (with its current value), hidden neuron and output, and every
+  weight (orange = positive, blue = negative, thicker = bigger, brighter = more signal right now).
+  The output it picked is outlined. It loads `best.nnet` from your last `./gradlew train` if there
+  is one, otherwise the bundled network; `./gradlew view -Pnet=some.nnet` picks a file
+  (same as `./gradlew run --args="--view some.nnet"`). Keys: Space pause, N step one frame,
+  +/- speed (0.25x to 64x), R new game, A auto-restart, W show all weights / only active ones.
+  It also keeps a tally of games, wins and average score.
 
 The paddle starts at a random spot each game; the ball serves straight up from it.
 

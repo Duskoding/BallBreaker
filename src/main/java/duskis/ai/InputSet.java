@@ -47,6 +47,27 @@ public enum InputSet {
         throw new IllegalArgumentException("no input set has " + count + " inputs");
     }
 
+    /** A short name for each input, in the same order as {@link #fill}. */
+    public String[] labels(GameConfig config) {
+        String[] out = new String[size(config)];
+        int i = 0;
+        out[i++] = "ball x";
+        out[i++] = "ball y";
+        out[i++] = "paddle x";
+        out[i++] = "paddle y";
+        out[i++] = "ball vx";
+        out[i++] = "ball vy";
+        if (hits) {
+            out[i++] = "hits w/o brick";
+        }
+        if (columns) {
+            for (int col = 0; col < config.brickColumns; col++) {
+                out[i++] = "col " + col + " cleared";
+            }
+        }
+        return out;
+    }
+
     /** Fill {@code out} (length {@link #size}) with this step's inputs, each scaled to about -1..1. */
     public void fill(BrickBreakerEngine game, double[] out) {
         GameConfig c = game.config();

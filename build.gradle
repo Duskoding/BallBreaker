@@ -65,3 +65,18 @@ tasks.register('experiments', JavaExec) {
     mainClass = 'duskis.ai.Experiments'
     systemProperty 'java.awt.headless', 'true'
 }
+
+// Watch a trained network play, with the network drawn live beside the game:
+//   ./gradlew view                         best.nnet from your last training run, else the bundled one
+//   ./gradlew view -Pnet=some.nnet          a specific network
+tasks.register('view', JavaExec) {
+    group = 'application'
+    description = 'Opens the AI viewer: the trained network playing, with its neurons and weights shown live.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.Main'
+    workingDir = rootDir
+    args '--view'
+    if (project.hasProperty('net')) {
+        args project.property('net')
+    }
+}

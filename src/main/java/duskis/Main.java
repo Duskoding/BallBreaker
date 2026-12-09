@@ -5,13 +5,16 @@ import duskis.ai.NeuralController;
 import duskis.engine.BrickBreakerEngine;
 import duskis.engine.Controller;
 import duskis.engine.GameConfig;
+import duskis.gui.AiViewerPanel;
 import duskis.gui.AssistController;
 import duskis.gui.GamePanel;
 import duskis.gui.KeyboardController;
 import duskis.sim.TrackingBot;
 
+import java.io.File;
 import java.util.Optional;
 import javax.swing.JFrame;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.neuroph.core.NeuralNetwork;
 
@@ -23,6 +26,8 @@ import org.neuroph.core.NeuralNetwork;
  *       (src/main/resources/best.nnet) takes over (off by default until the AI is better)</li>
  *   <li>{@code --ai [file]}: watch a neural network play (default: the bundled one)</li>
  *   <li>{@code --bot}: watch the scripted bot</li>
+ *   <li>{@code --view [file]}: watch a trained network play with its neurons and weights shown
+ *       live beside the game (default: best.nnet from your last training run, else the bundled one)</li>
  * </ul>
  * To play many games with no window, use {@link duskis.sim.HeadlessRunner} or
  * {@link duskis.ai.GeneticTrainer} instead.
@@ -35,12 +40,19 @@ public class Main {
         GameConfig config = new GameConfig();
         // A different random paddle start every time the game is launched.
         config.seed = System.nanoTime();
-        Controller controller = chooseController(args, config);
+        boolean view = args.length > 0 && args[0].equals("--view");
+        Controller controller = view ? null : chooseController(args, config);
 
         SwingUtilities.invokeLater(() -> {
-            controller.onNewGame();
             JFrame frame = new JFrame("Ball Breaker");
-            GamePanel panel = new GamePanel(new BrickBreakerEngine(config), controller);
+            JPanel panel;
+            if (view) {
+                frame.setTitle("Ball Breaker - AI viewer");
+                panel = viewer(args, config);
+            } else {
+                controller.onNewGame();
+                panel = new GamePanel(new BrickBreakerEngine(config), controller);
+            }
             frame.add(panel);
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.setResizable(false);
@@ -49,6 +61,26 @@ public class Main {
             frame.setVisible(true);
             panel.requestFocusInWindow();
         });
+    }
+
+    /** The AI viewer for {@code --view [file]}. */
+    private static AiViewerPanel viewer(String[] args, GameConfig config) {
+        NeuralNetwork<?> network;
+        String source;
+        File trained = new File("best.nnet");
+        if (args.length > 1) {
+            network = NeuralNetwork.createFromFile(args[1]);
+            source = args[1];
+        } else if (trained.isFile()) {
+            network = NeuralNetwork.createFromFile(trained);
+            source = "best.nnet (your last training run)";
+        } else {
+            network = BundledNetwork.load()
+                    .orElseThrow(() -> new IllegalStateException("no bundled network; pass a file"));
+            source = "bundled (src/main/resources/best.nnet)";
+        }
+        System.out.println("Viewing " + source);
+        return new AiViewerPanel(new BrickBreakerEngine(config), network, source);
     }
 
     private static Controller chooseController(String[] args, GameConfig config) {
