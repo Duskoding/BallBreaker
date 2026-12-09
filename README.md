@@ -24,6 +24,13 @@ linear in between (e.g. halfway to the edge = 30°). Tune it with `GameConfig.ma
 ./gradlew run
 ```
 
+On this branch (`temp-view`) a plain run, or pressing Run on `duskis.Main` in your IDE, opens
+the **AI viewer**: the trained AI plays by itself (see below). To play yourself:
+
+```
+./gradlew run --args="--play"
+```
+
 Controls: ←/→ or A/D to move, R to restart after win/game over.
 
 Other modes:

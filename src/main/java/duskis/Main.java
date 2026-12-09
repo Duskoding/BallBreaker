@@ -21,7 +21,8 @@ import org.neuroph.core.NeuralNetwork;
 /**
  * Opens the game window.
  * <ul>
- *   <li>no arguments: you play with the keyboard</li>
+ *   <li>no arguments: the AI viewer (same as {@code --view}): watch the trained AI play</li>
+ *   <li>{@code --play}: you play with the keyboard</li>
  *   <li>{@code --assist}: you play, and when you stop pressing keys the trained AI
  *       (src/main/resources/best.nnet) takes over (off by default until the AI is better)</li>
  *   <li>{@code --ai [file]}: watch a neural network play (default: the bundled one)</li>
@@ -40,7 +41,7 @@ public class Main {
         GameConfig config = new GameConfig();
         // A different random paddle start every time the game is launched.
         config.seed = System.nanoTime();
-        boolean view = args.length > 0 && args[0].equals("--view");
+        boolean view = args.length == 0 || args[0].equals("--view");
         Controller controller = view ? null : chooseController(args, config);
 
         SwingUtilities.invokeLater(() -> {
