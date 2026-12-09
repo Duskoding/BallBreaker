@@ -130,3 +130,36 @@ without target bricks. It ran twice from `best.nnet` (1000 × 40, 5 games each, 
 once before the stand-in and once after. Both times the winner was generation 1's exact copy
 of `best.nnet`, so the result was byte-identical. None of the 40,000 mutated networks beat
 it. `best.nnet` is therefore unchanged. Only the stand-in target is new.
+
+## Update, 9 December 2026: random brick layouts and the target streak
+
+Two changes you asked for, made in `consoladation` by both sessions working together:
+
+- **Random brick layout:** the same 6 × 10 grid, but each brick has an 80% chance to be
+  there (`GameConfig.brickChance`). Missing bricks just leave gaps; nothing moves or
+  overlaps. The layout is seeded, so a seed replays the same layout.
+- **Target streak bonus:** targets hit one after another (no other brick broken and no
+  ball lost in between) earn a growing bonus.
+  - In the game: +50 for the 2nd in a row, +100 for the 3rd, and so on.
+  - In the training fitness: +200 per streak step.
+  - The streak is shown next to the score.
+- **`best.nnet` retrained with the streak** by the other session: from `best.nnet`, seed 7,
+  1000 × 40, 5 games each. Unlike the three retrains before it, this one beat the old
+  network.
+
+Same 500 random-layout games for every player (seeds 1,000,000+). Fitness is lower than
+before only because boards now average about 48 bricks instead of 60.
+
+| Player | A. no target bricks, original formula | B. target bricks, original formula | Targets (share of bricks) |
+|---|---|---|---|
+| `six-input.nnet` | 4,993, won 49% | 5,011, won 49% | 13% |
+| `best.nnet` before the streak retrain | 4,663, won 66% | 5,072, won 76% | 29% |
+| **`best.nnet` now** | **5,104, won 81%** | **5,145, won 87%** | **32%** |
+| Scripted bot | 4,913, won 31% | 4,966, won 31% | 12% |
+
+- **`best.nnet` is now the best player in every test**, including your original game and
+  formula with no target bricks, where `six-input.nnet` used to lead.
+- **More aiming:** on the other session's 3,000-game test, streak steps per game went from
+  7.5 to 8.2, and targets from 30% to 32% of bricks.
+- **Cost:** it misses slightly more often (0.4 balls per game, against almost 0 before),
+  but it still wins more.
