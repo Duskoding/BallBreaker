@@ -116,6 +116,12 @@ Plays the games back to back with no window and prints wins, scores and speed
   targets (about 10% would be chance). In the second round the penalty made no difference: runs with
   no penalty, `life=-2000` and `paddle=100` gave the identical network, because the winner was
   already one of generation 1's mutated copies and nothing later beat it.
+  A third round, after random brick layouts and the streak bonus were added, used
+  `./gradlew train --args="1000 40 5 inputs=TARGET from=bundled life=-1000 noTarget=2 seed=7"`.
+  On random layouts (original formula, 3000 games) it scores 5,083 without target bricks and 5,135
+  with them (boards cleared 81% and 83%). In full games 32% of its bricks are targets, at about 0.4
+  missed balls per game. The same run with seed 42 (and with seed 11 and stronger mutation) never beat
+  the previous network.
 - **Random starts:** each network plays several games per generation (default 3)
   and its fitness is the average. Every network in a generation gets the same
   random paddle starts; they change every generation so it can't memorise one game.
