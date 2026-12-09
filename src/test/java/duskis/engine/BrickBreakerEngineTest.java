@@ -71,8 +71,8 @@ class BrickBreakerEngineTest {
         BrickBreakerEngine engine = new BrickBreakerEngine();
         assertEquals(GameStatus.PLAYING, engine.status());
         assertEquals(engine.paddle().x, engine.ball().x, EPS);
-        assertEquals(0, engine.ball().vx, EPS);
         assertTrue(engine.ball().vy < 0);
+        assertEquals(engine.config().ballSpeed, engine.ball().speed(), 1e-9);
 
         double startY = engine.ball().y;
         engine.step(Action.NONE);
@@ -235,5 +235,46 @@ class BrickBreakerEngineTest {
         BrickBreakerEngine engine = new BrickBreakerEngine(config);
         engine.reset(99);
         assertEquals(config.width / 2, engine.paddle().x, EPS);
+    }
+
+    @Test
+    void serveAngleIsRandomWithinLimit() {
+        BrickBreakerEngine engine = new BrickBreakerEngine();
+        double max = Math.toRadians(engine.config().maxServeAngleDegrees);
+        Set<Long> angles = new HashSet<>();
+        for (long seed = 0; seed < 50; seed++) {
+            engine.reset(seed);
+            Ball ball = engine.ball();
+            double angle = Math.atan2(ball.vx, -ball.vy);
+            assertTrue(Math.abs(angle) <= max + 1e-9, "serve angle " + Math.toDegrees(angle));
+            angles.add(Math.round(Math.toDegrees(angle)));
+        }
+        assertTrue(angles.size() > 30, "angles should vary, got " + angles.size());
+    }
+
+    @Test
+    void serveAfterLostLifeIsAlsoRandom() {
+        GameConfig config = new GameConfig();
+        config.brickRows = 0;
+        BrickBreakerEngine engine = new BrickBreakerEngine(config);
+        Set<Long> angles = new HashSet<>();
+        for (int life = 0; life < 2; life++) {
+            // Let the ball fall past by moving away until a life is lost.
+            while (!engine.step(engine.ball().x < engine.paddle().x ? Action.RIGHT : Action.LEFT).lifeLost()) {
+                assertTrue(engine.stepCount() < 100_000);
+            }
+            Ball ball = engine.ball();
+            angles.add(Math.round(Math.toDegrees(Math.atan2(ball.vx, -ball.vy)) * 1000));
+        }
+        assertEquals(2, angles.size(), "each new serve gets its own angle");
+    }
+
+    @Test
+    void randomServeCanBeTurnedOff() {
+        GameConfig config = new GameConfig();
+        config.randomServeAngle = false;
+        BrickBreakerEngine engine = new BrickBreakerEngine(config);
+        assertEquals(0, engine.ball().vx, EPS);
+        assertTrue(engine.ball().vy < 0);
     }
 }
