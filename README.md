@@ -18,6 +18,11 @@ it based only on where it hits: straight up at the centre, 60° from vertical at
 either edge but angled back across (hit the right edge and it goes up-left),
 linear in between (e.g. halfway to the edge = 30°). Tune it with `GameConfig.maxBounceAngleDegrees`.
 
+**Target brick:** one brick at a time is the target, marked with a pulsing outline, a crosshair
+and "x5". It's always the lowest brick left in some column, so the ball can reach it. Breaking it
+scores 5 times its normal points, then a new target is picked. `GameConfig.targetBrick` switches
+it off; `targetPointsMultiplier` sets the bonus.
+
 #### Run
 
 ```
@@ -84,7 +89,16 @@ Plays the games back to back with no window and prints wins, scores and speed
 - **Network** (Neuroph `MultiLayerPerceptron`, tanh): 6 inputs (ball x, ball y,
   paddle x, paddle y, ball vx, ball vy, scaled to about -1..1), 8 hidden neurons,
   3 outputs (left, right, stop). The biggest output is the move.
-- **Fitness:** bricks hit × 100 + paddle hits × 10.
+- **Fitness:** bricks hit × 100 + target bricks × 400 more (so a target is worth 5 bricks) +
+  paddle hits × 10.
+- **Aiming:** `inputs=TARGET` adds two inputs, the target brick's x and y, so a network can learn
+  to aim at it.
+- **Carry on from a trained network:** `from=bundled` (or `from=some.nnet`) starts training from
+  an existing network instead of random weights. Its weights are copied into the new network and
+  any new inputs start with weight 0, so generation 1 begins by playing exactly like it; the rest
+  of generation 1 are mutated copies. The bundled aiming AI was trained with
+  `./gradlew train --args="1000 40 5 inputs=TARGET from=bundled"`, starting from the previous
+  bundled network.
 - **Random starts:** each network plays several games per generation (default 3)
   and its fitness is the average. Every network in a generation gets the same
   random paddle starts; they change every generation so it can't memorise one game.

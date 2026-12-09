@@ -12,8 +12,15 @@ class TransplantTest {
     private final GameConfig config = new GameConfig();
 
     @Test
+    void bundledNetworkIsTheAimingOne() {
+        assertEquals(InputSet.TARGET.size(config), BundledNetwork.load().orElseThrow().getInputsCount());
+        assertEquals(InputSet.BASIC.size(config),
+                BundledNetwork.load(BundledNetwork.BEFORE_AIMING).orElseThrow().getInputsCount());
+    }
+
+    @Test
     void transplantedNetworkPlaysExactlyLikeTheOriginal() {
-        NeuralNetwork<?> trained = BundledNetwork.load().orElseThrow();
+        NeuralNetwork<?> trained = BundledNetwork.load(BundledNetwork.BEFORE_AIMING).orElseThrow();
         NeuralNetwork<?> bigger = NetworkFactory.create(8, InputSet.TARGET, config);
         bigger.setWeights(NetworkFactory.transplant(trained, bigger));
 
@@ -34,7 +41,7 @@ class TransplantTest {
 
     @Test
     void sameShapeCopiesEveryWeight() {
-        NeuralNetwork<?> trained = BundledNetwork.load().orElseThrow();
+        NeuralNetwork<?> trained = BundledNetwork.load(BundledNetwork.BEFORE_AIMING).orElseThrow();
         NeuralNetwork<?> copy = NetworkFactory.create(8);
         Double[] expected = trained.getWeights();
         // getWeights() returns Double[]; compare as primitives.
@@ -57,6 +64,7 @@ class TransplantTest {
         ga.threads = 2;
         ga.inputSet = InputSet.TARGET;
         ga.startFrom = "bundled";
+        // The bundled network is now the aiming one (8 inputs); continuing from it must work too.
         TrainingResult result = new GeneticTrainer(ga, config).train(stats -> { });
         assertEquals(NetworkFactory.weightCount(8, InputSet.TARGET, config), result.champion().length);
     }
