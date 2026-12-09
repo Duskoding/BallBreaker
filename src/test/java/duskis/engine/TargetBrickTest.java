@@ -108,4 +108,108 @@ class TargetBrickTest {
             }
         }
     }
+
+    /** Send the ball straight up into {@code brick} from just below it and step until it breaks. */
+    private static StepResult hit(BrickBreakerEngine engine, Brick brick) {
+        Ball ball = engine.ball();
+        ball.x = brick.x + brick.width / 2;
+        ball.y = brick.y + brick.height + ball.radius + 2;
+        ball.vx = 0;
+        ball.vy = -engine.config().ballSpeed;
+        for (int i = 0; i < 60; i++) {
+            StepResult r = engine.step(Action.NONE);
+            if (r.bricksBroken() > 0) {
+                assertTrue(!brick.alive, "the aimed-at brick broke");
+                return r;
+            }
+        }
+        throw new AssertionError("brick never broke");
+    }
+
+    /** The lowest brick in some column other than the target's (reachable, not the target). */
+    private static Brick otherReachableBrick(BrickBreakerEngine engine) {
+        int targetColumn = engine.target().column;
+        for (int col = 0; col < engine.config().brickColumns; col++) {
+            if (col == targetColumn) {
+                continue;
+            }
+            Brick lowest = null;
+            for (Brick b : engine.bricks()) {
+                if (b.alive && b.column == col && (lowest == null || b.row > lowest.row)) {
+                    lowest = b;
+                }
+            }
+            if (lowest != null) {
+                return lowest;
+            }
+        }
+        throw new AssertionError("no other column has bricks");
+    }
+
+    private static BrickBreakerEngine fullBoard() {
+        GameConfig config = new GameConfig();
+        config.brickChance = 1;
+        return new BrickBreakerEngine(config);
+    }
+
+    @Test
+    void consecutiveTargetsBuildStreakAndBonus() {
+        BrickBreakerEngine engine = fullBoard();
+        int bonus = engine.config().targetStreakBonus;
+        int multiplier = engine.config().targetPointsMultiplier;
+        for (int n = 1; n <= 3; n++) {
+            Brick target = engine.target();
+            StepResult r = hit(engine, target);
+            assertEquals(n, engine.targetStreak());
+            assertEquals(target.points * multiplier + bonus * (n - 1), r.pointsGained(), "target " + n);
+        }
+        assertEquals(0 + 1 + 2, engine.targetStreakSteps());
+    }
+
+    @Test
+    void breakingOtherBrickEndsStreak() {
+        BrickBreakerEngine engine = fullBoard();
+        hit(engine, engine.target());
+        hit(engine, engine.target());
+        assertEquals(2, engine.targetStreak());
+        Brick other = otherReachableBrick(engine);
+        hit(engine, other);
+        assertEquals(0, engine.targetStreak());
+        Brick target = engine.target();
+        StepResult r = hit(engine, target);
+        assertEquals(1, engine.targetStreak());
+        assertEquals(target.points * engine.config().targetPointsMultiplier, r.pointsGained(), "no bonus");
+        assertEquals(1, engine.targetStreakSteps(), "steps so far are kept");
+    }
+
+    @Test
+    void losingBallEndsStreak() {
+        BrickBreakerEngine engine = fullBoard();
+        hit(engine, engine.target());
+        hit(engine, engine.target());
+        Ball ball = engine.ball();
+        ball.x = 5 + ball.radius;
+        ball.y = engine.config().height - 5;
+        ball.vx = 0;
+        ball.vy = engine.config().ballSpeed;
+        engine.paddle().x = engine.config().width - engine.paddle().width;
+        boolean lost = false;
+        for (int i = 0; i < 60 && !lost; i++) {
+            lost = engine.step(Action.NONE).lifeLost();
+        }
+        assertTrue(lost);
+        assertEquals(0, engine.targetStreak());
+    }
+
+    @Test
+    void newGameAndRemovedBricksDoNotAffectStreak() {
+        BrickBreakerEngine engine = fullBoard();
+        hit(engine, engine.target());
+        hit(engine, engine.target());
+        engine.removeBrick(otherReachableBrick(engine));
+        assertEquals(2, engine.targetStreak(), "removing a brick by hand isn't a hit");
+        engine.reset();
+        assertEquals(0, engine.targetStreak());
+        assertEquals(0, engine.targetStreakSteps());
+    }
 }

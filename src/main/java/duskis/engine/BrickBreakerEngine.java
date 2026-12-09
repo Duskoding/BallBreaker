@@ -29,6 +29,8 @@ public final class BrickBreakerEngine {
     private int paddleHitsSinceBrick;
     private Brick target;
     private int targetsHit;
+    private int targetStreak;
+    private int targetStreakSteps;
     private GameStatus status;
 
     public BrickBreakerEngine() {
@@ -52,6 +54,8 @@ public final class BrickBreakerEngine {
         stepCount = 0;
         paddleHitsSinceBrick = 0;
         targetsHit = 0;
+        targetStreak = 0;
+        targetStreakSteps = 0;
         serveBall();
         chooseTarget();
     }
@@ -189,7 +193,13 @@ public final class BrickBreakerEngine {
                 if (hit == target) {
                     points += hit.points * (config.targetPointsMultiplier - 1);
                     targetsHit++;
+                    targetStreak++;
+                    // Every target after the first in a row adds one streak step to the bonus.
+                    targetStreakSteps += targetStreak - 1;
+                    points += config.targetStreakBonus * (targetStreak - 1);
                     chooseTarget();
+                } else {
+                    targetStreak = 0;
                 }
             }
 
@@ -307,6 +317,7 @@ public final class BrickBreakerEngine {
     private StepResult loseLife(int broken, int points, boolean paddleHit) {
         score += points;
         lives--;
+        targetStreak = 0;
         boolean gameOver = lives <= 0;
         if (gameOver) {
             status = GameStatus.GAME_OVER;
@@ -345,6 +356,19 @@ public final class BrickBreakerEngine {
     /** The brick worth extra points right now, or null if there is none. */
     public Brick target() {
         return target;
+    }
+
+    /** Target bricks hit in a row right now (reset by breaking any other brick or losing a ball). */
+    public int targetStreak() {
+        return targetStreak;
+    }
+
+    /**
+     * Streak steps earned so far this game: the sum of (streak - 1) over every target hit, so
+     * 3 targets in a row give 0 + 1 + 2 = 3. Used to add a streak bonus to the training fitness.
+     */
+    public int targetStreakSteps() {
+        return targetStreakSteps;
     }
 
     /** Target bricks broken so far this game. */

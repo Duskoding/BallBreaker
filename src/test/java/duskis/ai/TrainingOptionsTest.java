@@ -278,4 +278,12 @@ class TrainingOptionsTest {
         }
         assertTrue(anyChanged);
     }
+
+    @Test
+    void streakStepsAddToFitness() {
+        TrainingRules rules = new TrainingRules();
+        assertEquals(rules.fitness(5, 3, 0, 2) + 3 * rules.pointsPerTargetStreak, rules.fitness(5, 3, 0, 2, 3));
+        rules.pointsPerTargetStreak = 0;
+        assertEquals(rules.fitness(5, 3, 0, 2), rules.fitness(5, 3, 0, 2, 3), "0 switches the streak bonus off");
+    }
 }

@@ -23,6 +23,13 @@ and "x5". It's always the lowest brick left in some column, so the ball can reac
 scores 5 times its normal points, then a new target is picked. `GameConfig.targetBrick` switches
 it off; `targetPointsMultiplier` sets the bonus.
 
+**Target streak:** hitting targets one after another (no other brick broken and no ball lost in
+between) earns a growing bonus: the 2nd target in a row +50, the 3rd +100, the 4th +150, and so
+on (`GameConfig.targetStreakBonus`). The current streak is shown next to the score.
+
+**Brick layout:** same 6 rows × 10 columns, but each brick has an 80% chance to be there
+(`GameConfig.brickChance`; 1 gives a full board). Seeded, so a game replays with the same layout.
+
 #### Run
 
 ```
@@ -90,7 +97,8 @@ Plays the games back to back with no window and prints wins, scores and speed
   paddle x, paddle y, ball vx, ball vy, scaled to about -1..1), 8 hidden neurons,
   3 outputs (left, right, stop). The biggest output is the move.
 - **Fitness:** bricks hit × 100 + target bricks × 400 more (so a target is worth 5 bricks) +
-  paddle hits × 10.
+  paddle hits × 10 + 200 per target-streak step (2nd target in a row +200, 3rd +400, ...;
+  `streak=0` switches it off).
 - **Aiming:** `inputs=TARGET` adds two inputs, the target brick's x and y, so a network can learn
   to aim at it. With target bricks switched off (`GameConfig.targetBrick = false`), the lowest
   brick in the column nearest the ball stands in as the target, so the aiming AI still plays well

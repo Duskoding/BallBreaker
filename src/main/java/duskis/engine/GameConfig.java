@@ -57,6 +57,12 @@ public final class GameConfig {
      */
     public boolean targetBrick = true;
     public int targetPointsMultiplier = 5;
+    /**
+     * Streak bonus: target bricks hit one after another (no other brick broken and no ball
+     * lost in between) earn this many extra points times (streak - 1). The 1st target in a row
+     * gets nothing extra, the 2nd +50, the 3rd +100, and so on.
+     */
+    public int targetStreakBonus = 50;
     /** Seed for the game's randomness (paddle start and serve angles). Same seed, same game. */
     public long seed = 0;
 

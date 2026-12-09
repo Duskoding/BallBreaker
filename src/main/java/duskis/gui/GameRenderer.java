@@ -53,6 +53,22 @@ final class GameRenderer {
      * Mark the target brick: a pulsing white outline, a crosshair, and how many times its normal
      * points it is worth.
      */
+    /**
+     * Draw the target streak (e.g. "Streak x3  +100 next") just right of the score, while two or
+     * more targets have been hit in a row. The caller has already drawn the score at (20, 30).
+     */
+    static void drawStreak(Graphics2D g2, BrickBreakerEngine engine, int scoreRight) {
+        int streak = engine.targetStreak();
+        if (streak < 2) {
+            return;
+        }
+        int nextBonus = engine.config().targetStreakBonus * streak;
+        String text = "Streak x" + streak + "  +" + nextBonus + " next";
+        g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
+        g2.setColor(new Color(0xF1C40F));
+        g2.drawString(text, scoreRight + 16, 30);
+    }
+
     private static void drawTarget(Graphics2D g2, BrickBreakerEngine engine) {
         Brick t = engine.target();
         if (t == null) {

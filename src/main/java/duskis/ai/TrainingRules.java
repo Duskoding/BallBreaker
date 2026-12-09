@@ -2,7 +2,8 @@ package duskis.ai;
 
 /**
  * How a training game is scored and when it is stopped. The defaults: bricks x 100 + paddle
- * hits x 10, plus 400 more for each target brick (so a target is worth 5 bricks), no penalty for
+ * hits x 10, plus 400 more for each target brick (so a target is worth 5 bricks), plus a streak
+ * bonus of 200 for each step of a target streak (targets hit one after another), no penalty for
  * missing, stop after 5 paddle hits in a row without breaking a brick.
  */
 public final class TrainingRules {
@@ -10,6 +11,11 @@ public final class TrainingRules {
     public int pointsPerPaddleHit = 10;
     /** Extra points, on top of {@link #pointsPerBrick}, for breaking the target brick. */
     public int pointsPerTargetBrick = 400;
+    /**
+     * Extra points per streak step: hitting targets one after another, the 2nd in a row adds 1
+     * step, the 3rd 2 more, and so on (see {@code BrickBreakerEngine.targetStreakSteps()}).
+     */
+    public int pointsPerTargetStreak = 200;
     /** Points for each missed ball (use a negative number for a penalty). */
     public int pointsPerLifeLost = 0;
     /** Stop the game after this many paddle hits in a row without breaking a brick. */
@@ -20,8 +26,12 @@ public final class TrainingRules {
     }
 
     public int fitness(int bricksHit, int paddleHits, int livesLost, int targetsHit) {
+        return fitness(bricksHit, paddleHits, livesLost, targetsHit, 0);
+    }
+
+    public int fitness(int bricksHit, int paddleHits, int livesLost, int targetsHit, int streakSteps) {
         return bricksHit * pointsPerBrick + paddleHits * pointsPerPaddleHit + livesLost * pointsPerLifeLost
-                + targetsHit * pointsPerTargetBrick;
+                + targetsHit * pointsPerTargetBrick + streakSteps * pointsPerTargetStreak;
     }
 
     public TrainingRules copy() {
@@ -29,6 +39,7 @@ public final class TrainingRules {
         r.pointsPerBrick = pointsPerBrick;
         r.pointsPerPaddleHit = pointsPerPaddleHit;
         r.pointsPerTargetBrick = pointsPerTargetBrick;
+        r.pointsPerTargetStreak = pointsPerTargetStreak;
         r.pointsPerLifeLost = pointsPerLifeLost;
         r.maxPaddleHitsWithoutBrick = maxPaddleHitsWithoutBrick;
         return r;
@@ -37,6 +48,7 @@ public final class TrainingRules {
     @Override
     public String toString() {
         return "brick " + pointsPerBrick + ", target +" + pointsPerTargetBrick
+                + ", streak step +" + pointsPerTargetStreak
                 + ", paddle hit " + pointsPerPaddleHit + ", life lost " + pointsPerLifeLost
                 + ", stop after " + maxPaddleHitsWithoutBrick + " hits without a brick";
     }

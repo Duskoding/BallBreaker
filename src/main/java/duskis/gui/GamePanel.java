@@ -61,9 +61,11 @@ public final class GamePanel extends JPanel {
     private void drawHud(Graphics2D g2) {
         g2.setColor(Color.LIGHT_GRAY);
         g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
-        g2.drawString("Score: " + engine.score(), 20, 30);
+        String score = "Score: " + engine.score();
+        g2.drawString(score, 20, 30);
         String lives = "Lives: " + engine.lives();
         g2.drawString(lives, getWidth() - 20 - g2.getFontMetrics().stringWidth(lives), 30);
+        GameRenderer.drawStreak(g2, engine, 20 + g2.getFontMetrics().stringWidth(score));
 
         String message = switch (engine.status()) {
             case WON -> "You win!  Press R to play again";

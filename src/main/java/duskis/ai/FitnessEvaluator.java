@@ -60,7 +60,7 @@ public final class FitnessEvaluator {
             }
             if (reason != null) {
                 int targets = engine.targetsHit();
-                int fitness = rules.fitness(bricksHit, paddleHits, livesLost, targets);
+                int fitness = rules.fitness(bricksHit, paddleHits, livesLost, targets, engine.targetStreakSteps());
                 return new Evaluation(fitness, bricksHit, paddleHits, livesLost, engine.stepCount(), reason, targets);
             }
         }

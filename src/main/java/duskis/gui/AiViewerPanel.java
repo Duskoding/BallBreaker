@@ -211,9 +211,13 @@ public final class AiViewerPanel extends JPanel {
     private void drawGameHud(Graphics2D g2) {
         g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
         g2.setColor(Color.LIGHT_GRAY);
-        g2.drawString("Score: " + engine.score(), 20, 30);
+        String score = "Score: " + engine.score();
+        g2.drawString(score, 20, 30);
         String lives = "Lives: " + engine.lives();
         g2.drawString(lives, gameWidth - 20 - g2.getFontMetrics().stringWidth(lives), 30);
+        GameRenderer.drawStreak(g2, engine, 20 + g2.getFontMetrics().stringWidth(score));
+        g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
+        g2.setColor(Color.LIGHT_GRAY);
 
         String arrow = switch (lastAction) {
             case LEFT -> "←";
