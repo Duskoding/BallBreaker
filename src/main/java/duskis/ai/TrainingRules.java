@@ -37,6 +37,7 @@ public final class TrainingRules {
     @Override
     public String toString() {
         return "brick " + pointsPerBrick + ", target +" + pointsPerTargetBrick
-                + ", paddle hit " + pointsPerPaddleHit + ", life lost " + pointsPerLifeLost + ", stop after " + maxPaddleHitsWithoutBrick + " hits without a brick";
+                + ", paddle hit " + pointsPerPaddleHit + ", life lost " + pointsPerLifeLost
+                + ", stop after " + maxPaddleHitsWithoutBrick + " hits without a brick";
     }
 }
