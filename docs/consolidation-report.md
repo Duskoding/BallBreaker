@@ -1,0 +1,95 @@
+# Consolidation report: `Aiming` + `temp-view-aim` → `consoladation`
+
+Two Claude sessions worked in parallel from the same starting point (the catch-drill AI
+from `GenAlgTest`, PR #4):
+
+- **`Aiming`**: finding how to train aiming, and why training stalled.
+- **`temp-view` / `temp-view-aim`**: an AI viewer, and aiming at target bricks.
+
+`consoladation` holds both. It is `temp-view-aim`, with `Aiming` merged in.
+
+## What each branch did
+
+| | `Aiming` | `temp-view-aim` |
+|---|---|---|
+| Main goal | Make training teach aiming | See the AI play, then teach it to aim at a target brick |
+| Key idea | Serve at a random angle; catch drills first, then normal games | Target bricks worth 5× that the AI can see; carry on training from the existing AI |
+| Inputs | The original 6 | The original 6 + target x and y (8) |
+| Scoring | The original formula (bricks × 100 + paddle hits × 10, 5-hit stop) | The original formula + 400 per target brick (+ −1000 per missed ball in round 2) |
+| Training size | 1000 networks × 30 generations | 1000 networks × 40 generations, 5 games each |
+| Network it made | `six-input.nnet` | `best.nnet` |
+
+## Problems and how each branch solved them
+
+| Problem | `Aiming` | `temp-view-aim` |
+|---|---|---|
+| AI never learned to catch or aim in games | Found the cause: with a straight-up serve, standing still never misses. Added a **random serve angle** (±45°). | Built the same fix independently; kept `Aiming`'s version when merging. |
+| AI can't see where to aim | Tried "bricks left per column" inputs and aim drills. **Did not work** (documented in `docs/ai-training-findings.md`). | **Target brick**: one reachable brick at a time is worth 5×, and its position is 2 new inputs. **Worked**: 29% of the bricks it breaks are targets, about 3× chance. |
+| Training starts from scratch each time | Catch drills for 15 generations, then 15 generations of normal games. | **Transplant**: copy the trained network into the bigger one, new inputs starting at 0, and carry on training from it. |
+| You couldn't watch what the AI is doing | — | **AI viewer**: the game plus the live network (inputs, neurons, weights). It is now the default `./gradlew run`. |
+| Paddle looked like it was vibrating | — | Smooth the drawing only (622 → 38 direction flips a minute). The AI itself is unchanged. |
+| Viewer showed a weak network that didn't move | — | Start with the bundled network, and warn if the paddle hasn't moved for 3 s. |
+
+## Head to head: same 500 games for every player
+
+All tests use the random serve angle.
+
+**A. Your original game and formula** (no target bricks; bricks × 100 + paddle hits × 10, 5-hit stop)
+
+| Player | Fitness | Bricks / game | Won |
+|---|---|---|---|
+| PR #4 network (`before-aiming.nnet`) | 5,951 | 55.2 | 14% |
+| **`Aiming`: `six-input.nnet`** | **6,179** | 57.2 | **42%** |
+| `temp-view-aim`: `best.nnet` | 3,654 | 34.1 | 0% |
+| Scripted bot | 6,158 | 56.6 | 28% |
+
+**B. Target bricks in the game, original formula** (the target counts as a normal brick)
+
+| Player | Fitness | Bricks / game | Targets (share of bricks) | Won |
+|---|---|---|---|---|
+| PR #4 network | 5,949 | 55.2 | 4.3 (8%) | 14% |
+| `six-input.nnet` | 6,193 | 57.3 | 6.6 (11%) | 39% |
+| **`best.nnet`** | **6,331** | 58.2 | **17.0 (29%)** | **77%** |
+| Scripted bot | 6,195 | 57.0 | 6.2 (11%) | 33% |
+
+**C. Target bricks with `temp-view-aim`'s scoring** (+400 per target)
+
+| Player | Fitness | Won |
+|---|---|---|
+| `six-input.nnet` | 8,818 | 39% |
+| **`best.nnet`** | **13,143** | **77%** |
+
+The catch drill (1,000 random drops) is about the same for all three networks: 88–89.5%.
+
+**In short:**
+
+- `best.nnet` is the only network that really aims. It is the best whenever target bricks
+  are in the game, even under your original formula.
+- Without target bricks, its target inputs are always 0. It then plays too safely, the
+  5-hit rule ends its games early, and `six-input.nnet` is better.
+- `six-input.nnet` is the best network that sticks to your original 6 inputs and
+  original game.
+
+## What's in `consoladation`
+
+- **Everything from both branches.** `best.nnet` is the target-aiming network. The
+  `Aiming` network is added as `six-input.nnet` and can be picked in the viewer (L key),
+  along with `before-aiming.nnet`.
+- **5 checkstyle warnings fixed** that came from `temp-view-aim` (CI fails on any
+  warning).
+- **Tests:** 61 pass, and checkstyle is clean. The other session reviewed the merge and
+  confirmed this.
+
+## Departures from the original spec, for you to decide
+
+1. **Target bricks are ON by default, and the default fitness adds +400 per target.** Set
+   `targetBrick = false` and `pointsPerTargetBrick = 0` for the original game and formula.
+2. **`best.nnet` was trained with 40 generations and 5 games per network**, not 30.
+3. **`six-input.nnet` used catch drills** for its first 15 of 30 generations.
+4. **Both branches added the random serve angle** and random paddle start, which you
+   asked for.
+
+One caveat on the numbers: `temp-view-aim`'s commit reports 100% wins for `best.nnet`
+over 3,000 games. Under the tests here (5-hit stop rule on), it wins 77%, and the other
+session's own 1,000-game check found 75% of boards cleared. The difference is the test
+conditions, not the network.
