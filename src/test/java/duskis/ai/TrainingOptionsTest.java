@@ -150,7 +150,7 @@ class TrainingOptionsTest {
         AimDrill drill = new AimDrill(engine);
         Controller standStill = game -> Action.NONE;
         for (long seed = 0; seed < 20; seed++) {
-            AimDrill.Outcome first = drill.run(standStill, seed);
+            final AimDrill.Outcome first = drill.run(standStill, seed);
             assertTrue(engine.bricksRemaining() <= 3 * engine.config().brickRows);
             int columnsWithBricks = 0;
             for (int col = 0; col < engine.config().brickColumns; col++) {
@@ -202,5 +202,43 @@ class TrainingOptionsTest {
         TrainingResult r = new GeneticTrainer(ga, config).train(stats -> { });
         assertEquals(3, r.history().size());
         assertEquals(5, r.history().get(1).best().games().size(), "aim drill generation scored on 5 drills");
+    }
+
+    @Test
+    void findsWeightsFromExtraInputs() {
+        org.neuroph.core.NeuralNetwork<?> net = NetworkFactory.create(8, InputSet.BRICK_COLUMNS, config);
+        int[] extra = NetworkFactory.weightsFromInputs(net, NetworkFactory.INPUTS);
+        assertEquals(8 * config.brickColumns, extra.length, "each hidden neuron has one weight per column input");
+
+        // Zeroing exactly those weights must make the network ignore the column inputs.
+        Double[] boxed = net.getWeights();
+        double[] w = new double[boxed.length];
+        java.util.Random r = new java.util.Random(1);
+        for (int i = 0; i < w.length; i++) {
+            w[i] = r.nextDouble() * 2 - 1;
+        }
+        for (int index : extra) {
+            w[index] = 0;
+        }
+        net.setWeights(w);
+        double[] in = new double[InputSet.BRICK_COLUMNS.size(config)];
+        for (int i = 0; i < NetworkFactory.INPUTS; i++) {
+            in[i] = 0.3 + 0.1 * i;
+        }
+        net.setInput(in);
+        net.calculate();
+        final double[] before = net.getOutput().clone();
+        for (int i = NetworkFactory.INPUTS; i < in.length; i++) {
+            in[i] = 1;
+        }
+        net.setInput(in);
+        net.calculate();
+        org.junit.jupiter.api.Assertions.assertArrayEquals(before, net.getOutput(), 1e-12);
+
+        // And the original inputs still matter.
+        in[0] = 0.9;
+        net.setInput(in);
+        net.calculate();
+        assertTrue(before[0] != net.getOutput()[0] || before[1] != net.getOutput()[1]);
     }
 }

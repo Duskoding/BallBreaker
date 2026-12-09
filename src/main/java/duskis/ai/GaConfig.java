@@ -8,6 +8,12 @@ public final class GaConfig {
     public int hiddenNeurons = 8;
     /** What the networks see. BASIC is the original 6 inputs. */
     public InputSet inputSet = InputSet.BASIC;
+    /**
+     * Start weights from inputs beyond the original 6 at zero, so a new network ignores them
+     * until evolution finds a use for them. Without this, those random weights only kick in
+     * once bricks start disappearing, which a network trained on full-board drills never saw.
+     */
+    public boolean zeroExtraInputWeights = true;
     /** How training games are scored and stopped. Defaults are the original rules. */
     public TrainingRules rules = new TrainingRules();
     /**

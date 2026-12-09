@@ -34,7 +34,8 @@ import java.util.Random;
  * <p>Usage: {@code ./gradlew experiments --args="'name key=value ...' 'name2 key=value ...'"}.
  * Keys: hidden, init, mutRate, mutStrength, elites, tournament, games, population, generations,
  * brick, paddle, life, stop, inputs (BASIC, HITS_SINCE_BRICK, BRICK_COLUMNS, HITS_AND_COLUMNS),
- * drillGens, drills, aimGens, aimDrills, aimCatch, aimHit, mixDrills, drillWeight, seeds (comma separated). Results are also appended to {@code experiments.md}.
+ * drillGens, drills, aimGens, aimDrills, aimCatch, aimHit, mixDrills, drillWeight, seeds (comma separated).
+ * Results are also appended to {@code experiments.md}.
  */
 public final class Experiments {
     public static final int TEST_GAMES = 500;
@@ -152,7 +153,8 @@ public final class Experiments {
                 won++;
             }
         }
-        return new Result(name, gaSeed, 0, Double.NaN, catchRate, aimRate, (double) misses / TEST_GAMES, (double) bricks / TEST_GAMES,
+        return new Result(name, gaSeed, 0, Double.NaN, catchRate, aimRate, (double) misses / TEST_GAMES,
+                (double) bricks / TEST_GAMES,
                 100.0 * lostAll / TEST_GAMES, 100.0 * won / TEST_GAMES, (double) fitness / TEST_GAMES, seconds);
     }
 

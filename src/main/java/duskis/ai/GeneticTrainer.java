@@ -50,9 +50,16 @@ public final class GeneticTrainer {
     /** Run every generation, pick the champion, and return the results. */
     public TrainingResult train(Consumer<GenerationStats> onGeneration) {
         int genes = NetworkFactory.weightCount(ga.hiddenNeurons, ga.inputSet, game);
+        int[] extraInputWeights = ga.zeroExtraInputWeights
+                ? NetworkFactory.weightsFromInputs(NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game),
+                        NetworkFactory.INPUTS)
+                : new int[0];
         double[][] population = new double[ga.populationSize][];
         for (int i = 0; i < population.length; i++) {
             population[i] = randomGenome(genes);
+            for (int index : extraInputWeights) {
+                population[i][index] = 0;
+            }
         }
 
         List<GenerationStats> history = new ArrayList<>();
@@ -225,11 +232,12 @@ public final class GeneticTrainer {
             network.setWeights(genome);
             List<Evaluation> games = new ArrayList<>(seeds.length);
             for (long seed : seeds) {
-                games.add(switch (stage) {
+                Evaluation e = switch (stage) {
                     case CATCH_DRILLS -> drill.evaluate(controller, seed);
                     case AIM_DRILLS -> aimDrill.evaluate(controller, seed, ga.aimCatchPoints, ga.aimHitPoints);
                     default -> evaluator.play(controller, seed);
-                });
+                };
+                games.add(e);
             }
             if (mixedDrills.length == 0) {
                 return Score.of(games);
