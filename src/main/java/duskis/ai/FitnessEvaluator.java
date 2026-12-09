@@ -6,20 +6,24 @@ import duskis.engine.GameStatus;
 import duskis.engine.StepResult;
 
 /**
- * Plays one full game headlessly and scores it:
- * {@code bricks hit x 100 + paddle hits x 10}.
+ * Plays one full game headlessly and scores it with {@link TrainingRules}. With the default
+ * rules: {@code bricks hit x 100 + paddle hits x 10}.
  *
  * <p>The game stops when it is won, when all lives are lost, or when the ball hits the paddle
- * {@link #MAX_PADDLE_HITS_WITHOUT_BRICK} times in a row without breaking a brick (so a network
- * that just keeps the ball bouncing can't run forever).
+ * {@code maxPaddleHitsWithoutBrick} times in a row (default 5) without breaking a brick, so a
+ * network that just keeps the ball bouncing can't run forever.
  */
 public final class FitnessEvaluator {
-    public static final int MAX_PADDLE_HITS_WITHOUT_BRICK = 5;
-
     private final BrickBreakerEngine engine;
+    private final TrainingRules rules;
 
     public FitnessEvaluator(BrickBreakerEngine engine) {
+        this(engine, new TrainingRules());
+    }
+
+    public FitnessEvaluator(BrickBreakerEngine engine, TrainingRules rules) {
         this.engine = engine;
+        this.rules = rules;
     }
 
     /** Play one game, starting from the given seed (which decides where the paddle starts). */
@@ -30,6 +34,7 @@ public final class FitnessEvaluator {
         int bricksHit = 0;
         int paddleHits = 0;
         int paddleHitsSinceBrick = 0;
+        int livesLost = 0;
 
         while (true) {
             StepResult r = engine.step(controller.decide(engine));
@@ -41,18 +46,21 @@ public final class FitnessEvaluator {
                 paddleHits++;
                 paddleHitsSinceBrick++;
             }
+            if (r.lifeLost()) {
+                livesLost++;
+            }
 
             Evaluation.StopReason reason = null;
             if (engine.status() == GameStatus.WON) {
                 reason = Evaluation.StopReason.WON;
             } else if (engine.status() == GameStatus.GAME_OVER) {
                 reason = Evaluation.StopReason.OUT_OF_LIVES;
-            } else if (paddleHitsSinceBrick >= MAX_PADDLE_HITS_WITHOUT_BRICK) {
+            } else if (paddleHitsSinceBrick >= rules.maxPaddleHitsWithoutBrick) {
                 reason = Evaluation.StopReason.NO_PROGRESS;
             }
             if (reason != null) {
-                int fitness = Evaluation.fitness(bricksHit, paddleHits);
-                return new Evaluation(fitness, bricksHit, paddleHits, engine.stepCount(), reason);
+                int fitness = rules.fitness(bricksHit, paddleHits, livesLost);
+                return new Evaluation(fitness, bricksHit, paddleHits, livesLost, engine.stepCount(), reason);
             }
         }
     }

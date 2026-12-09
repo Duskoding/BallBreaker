@@ -6,6 +6,17 @@ public final class GaConfig {
     public int populationSize = 1000;
     public int generations = 30;
     public int hiddenNeurons = 8;
+    /** What the networks see. BASIC is the original 6 inputs. */
+    public InputSet inputSet = InputSet.BASIC;
+    /** How training games are scored and stopped. Defaults are the original rules. */
+    public TrainingRules rules = new TrainingRules();
+    /**
+     * Curriculum: for this many of the first generations, networks are scored only on catching
+     * drills ({@link CatchDrill}) instead of games. 0 means games from the start.
+     */
+    public int drillGenerations = 0;
+    /** Drills each network does per drill generation. */
+    public int drillsPerNetwork = 20;
 
     /**
      * Games each network plays per generation; its fitness is the average. Every network in a

@@ -1,7 +1,8 @@
 package duskis.ai;
 
 /** The result of letting one network play one game. */
-public record Evaluation(int fitness, int bricksHit, int paddleHits, long steps, StopReason stopReason) {
+public record Evaluation(int fitness, int bricksHit, int paddleHits, int livesLost, long steps,
+                         StopReason stopReason) {
     public static final int POINTS_PER_BRICK = 100;
     public static final int POINTS_PER_PADDLE_HIT = 10;
 
@@ -14,6 +15,7 @@ public record Evaluation(int fitness, int bricksHit, int paddleHits, long steps,
         NO_PROGRESS
     }
 
+    /** Fitness under the original rules (no penalty for lost lives). */
     public static int fitness(int bricksHit, int paddleHits) {
         return bricksHit * POINTS_PER_BRICK + paddleHits * POINTS_PER_PADDLE_HIT;
     }

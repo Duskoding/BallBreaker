@@ -39,7 +39,7 @@ class GeneticTrainerTest {
 
         assertEquals(Evaluation.StopReason.NO_PROGRESS, e.stopReason());
         assertEquals(12, e.bricksHit(), "the two middle columns");
-        assertTrue(e.paddleHits() >= FitnessEvaluator.MAX_PADDLE_HITS_WITHOUT_BRICK);
+        assertTrue(e.paddleHits() >= new TrainingRules().maxPaddleHitsWithoutBrick);
         assertEquals(Evaluation.fitness(e.bricksHit(), e.paddleHits()), e.fitness());
     }
 
@@ -66,8 +66,8 @@ class GeneticTrainerTest {
 
     @Test
     void scoreIsAverageOverGames() {
-        Evaluation a = new Evaluation(Evaluation.fitness(2, 4), 2, 4, 100, Evaluation.StopReason.OUT_OF_LIVES);
-        Evaluation b = new Evaluation(Evaluation.fitness(4, 6), 4, 6, 100, Evaluation.StopReason.NO_PROGRESS);
+        Evaluation a = new Evaluation(Evaluation.fitness(2, 4), 2, 4, 1, 100, Evaluation.StopReason.OUT_OF_LIVES);
+        Evaluation b = new Evaluation(Evaluation.fitness(4, 6), 4, 6, 0, 100, Evaluation.StopReason.NO_PROGRESS);
         Score score = Score.of(List.of(a, b));
         assertEquals((240 + 460) / 2.0, score.fitness(), 1e-9);
         assertEquals(3, score.bricksHit(), 1e-9);
