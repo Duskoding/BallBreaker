@@ -39,6 +39,12 @@ public final class GaConfig {
      * can't forget how to catch while learning to aim. 0 means games only.
      */
     public int mixedDrillsPerNetwork = 0;
+    /**
+     * Of every {@link #gamesPerNetwork} games, this many are played with target bricks switched
+     * off, so a network must also play well when there is no target (its target inputs are then
+     * 0). The final pick uses the same mix. 0 means every game has targets.
+     */
+    public int noTargetGames = 0;
     /** In mixed generations, fitness = average game fitness + drillWeight x share of drills caught. */
     public double drillWeight = 3000;
 

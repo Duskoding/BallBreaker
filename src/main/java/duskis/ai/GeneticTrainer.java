@@ -246,6 +246,17 @@ public final class GeneticTrainer {
         return network;
     }
 
+    /** Whether game number {@code i} of a network's games is played with target bricks off. */
+    private boolean isNoTargetGame(int i) {
+        return ga.noTargetGames > 0 && i % Math.max(1, ga.gamesPerNetwork) < ga.noTargetGames;
+    }
+
+    private static GameConfig withoutTargets(GameConfig game) {
+        GameConfig c = game.copy();
+        c.targetBrick = false;
+        return c;
+    }
+
     /** One per thread: a reusable network, controller and engine. */
     private final class Worker {
         private final NeuralNetwork<?> network = NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game);
@@ -254,15 +265,18 @@ public final class GeneticTrainer {
         private final FitnessEvaluator evaluator = new FitnessEvaluator(engine, ga.rules);
         private final CatchDrill drill = new CatchDrill(engine);
         private final AimDrill aimDrill = new AimDrill(engine);
+        private final FitnessEvaluator noTargetEvaluator = new FitnessEvaluator(
+                new BrickBreakerEngine(withoutTargets(game)), ga.rules);
 
         Score evaluate(double[] genome, long[] seeds, Stage stage, long[] mixedDrills) {
             network.setWeights(genome);
             List<Evaluation> games = new ArrayList<>(seeds.length);
-            for (long seed : seeds) {
+            for (int i = 0; i < seeds.length; i++) {
+                long seed = seeds[i];
                 Evaluation e = switch (stage) {
                     case CATCH_DRILLS -> drill.evaluate(controller, seed);
                     case AIM_DRILLS -> aimDrill.evaluate(controller, seed, ga.aimCatchPoints, ga.aimHitPoints);
-                    default -> evaluator.play(controller, seed);
+                    default -> (isNoTargetGame(i) ? noTargetEvaluator : evaluator).play(controller, seed);
                 };
                 games.add(e);
             }
@@ -312,6 +326,8 @@ public final class GeneticTrainer {
                 NetworkFactory.weightCount(ga.hiddenNeurons, ga.inputSet, game), ga.threads);
         System.out.println("Inputs: " + ga.inputSet + " | rules: " + ga.rules
                 + (ga.startFrom != null ? " | starting from " + ga.startFrom : "")
+                + (ga.noTargetGames > 0 ? " | " + ga.noTargetGames + " of every " + ga.gamesPerNetwork
+                + " games without target bricks" : "")
                 + (ga.drillGenerations > 0 ? " | first " + ga.drillGenerations + " generations: catch drills ("
                 + ga.drillsPerNetwork + " per network)" : "")
                 + (ga.aimDrillGenerations > 0 ? " | then " + ga.aimDrillGenerations + " generations: aim drills ("

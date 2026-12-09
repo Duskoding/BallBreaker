@@ -54,6 +54,19 @@ public final class GameConfig {
     /** Seed for the game's randomness (paddle start and serve angles). Same seed, same game. */
     public long seed = 0;
 
+    /** A copy with the same settings, so one setting can be changed without touching this one. */
+    public GameConfig copy() {
+        GameConfig c = new GameConfig();
+        for (java.lang.reflect.Field f : GameConfig.class.getFields()) {
+            try {
+                f.set(c, f.get(this));
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return c;
+    }
+
     public double paddleY() {
         return height - paddleBottomMargin - paddleHeight;
     }
