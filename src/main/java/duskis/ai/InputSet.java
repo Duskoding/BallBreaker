@@ -1,6 +1,7 @@
 package duskis.ai;
 
 import duskis.engine.Ball;
+import duskis.engine.Brick;
 import duskis.engine.BrickBreakerEngine;
 import duskis.engine.GameConfig;
 import duskis.engine.Paddle;
@@ -11,30 +12,37 @@ import duskis.engine.Paddle;
  */
 public enum InputSet {
     /** Ball x, ball y, paddle x, paddle y, ball vx, ball vy. */
-    BASIC(false, false),
+    BASIC(false, false, false),
     /** BASIC plus paddle hits since the last brick was broken (lets it notice it's stuck). */
-    HITS_SINCE_BRICK(true, false),
+    HITS_SINCE_BRICK(true, false, false),
     /**
      * BASIC plus, for each column, how much of it has been cleared (0 = full, 1 = empty), so it
      * can see where bricks are. A full board gives all zeros, so these inputs don't disturb the
      * network until bricks start disappearing.
      */
-    BRICK_COLUMNS(false, true),
+    BRICK_COLUMNS(false, true, false),
     /** BASIC plus both of the above. */
-    HITS_AND_COLUMNS(true, true);
+    HITS_AND_COLUMNS(true, true, false),
+    /**
+     * BASIC plus where the target brick is (its centre x and y, scaled like the ball), so the
+     * network can learn to aim at it. Both are 0 when there is no target.
+     */
+    TARGET(false, false, true);
 
     private static final int BASIC_COUNT = 6;
 
     private final boolean hits;
     private final boolean columns;
+    private final boolean target;
 
-    InputSet(boolean hits, boolean columns) {
+    InputSet(boolean hits, boolean columns, boolean target) {
         this.hits = hits;
         this.columns = columns;
+        this.target = target;
     }
 
     public int size(GameConfig config) {
-        return BASIC_COUNT + (hits ? 1 : 0) + (columns ? config.brickColumns : 0);
+        return BASIC_COUNT + (hits ? 1 : 0) + (columns ? config.brickColumns : 0) + (target ? 2 : 0);
     }
 
     /** The input set a network with this many inputs was built for. */
@@ -65,6 +73,10 @@ public enum InputSet {
                 out[i++] = "col " + col + " cleared";
             }
         }
+        if (target) {
+            out[i++] = "target x";
+            out[i++] = "target y";
+        }
         return out;
     }
 
@@ -87,6 +99,11 @@ public enum InputSet {
             for (int col = 0; col < c.brickColumns; col++) {
                 out[i++] = 1.0 - game.bricksLeftInColumn(col) / (double) Math.max(1, c.brickRows);
             }
+        }
+        if (target) {
+            Brick t = game.target();
+            out[i++] = t == null ? 0 : (t.x + t.width / 2) / c.width;
+            out[i++] = t == null ? 0 : (t.y + t.height / 2) / c.height;
         }
     }
 }

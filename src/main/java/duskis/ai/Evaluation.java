@@ -2,7 +2,12 @@ package duskis.ai;
 
 /** The result of letting one network play one game. */
 public record Evaluation(int fitness, int bricksHit, int paddleHits, int livesLost, long steps,
-                         StopReason stopReason) {
+                         StopReason stopReason, int targetsHit) {
+    /** For results with no target bricks (drills). */
+    public Evaluation(int fitness, int bricksHit, int paddleHits, int livesLost, long steps, StopReason stopReason) {
+        this(fitness, bricksHit, paddleHits, livesLost, steps, stopReason, 0);
+    }
+
     public static final int POINTS_PER_BRICK = 100;
     public static final int POINTS_PER_PADDLE_HIT = 10;
 

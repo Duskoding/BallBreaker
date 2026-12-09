@@ -14,6 +14,11 @@ public record Score(double fitness, double bricksHit, double paddleHits, List<Ev
         return new Score(fitness, bricks, hits, List.copyOf(games));
     }
 
+    /** Average target bricks broken per game. */
+    public double targetsHit() {
+        return games.stream().mapToInt(Evaluation::targetsHit).average().orElse(0);
+    }
+
     /** Games plus catch drills: average game fitness + {@code drillWeight} x share of drills caught. */
     public static Score mixed(List<Evaluation> games, int drillsCaught, int drills, double drillWeight) {
         Score base = of(games);

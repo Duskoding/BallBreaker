@@ -11,7 +11,7 @@ import java.util.SplittableRandom;
  *
  * <p>The engine knows nothing about drawing or the keyboard: you call {@link #step(Action)} once
  * per frame and it advances the world by one fixed timestep, so the game plays the same
- * regardless of frame rate. The only randomness (where the paddle starts, the serve angle) comes from a seeded
+ * regardless of frame rate. The only randomness (paddle start, serve angle, target brick) comes from a seeded
  * {@link Random}, so a game can always be replayed exactly with {@link #reset(long)}.
  */
 public final class BrickBreakerEngine {
@@ -27,6 +27,8 @@ public final class BrickBreakerEngine {
     private int lives;
     private long stepCount;
     private int paddleHitsSinceBrick;
+    private Brick target;
+    private int targetsHit;
     private GameStatus status;
 
     public BrickBreakerEngine() {
@@ -49,7 +51,35 @@ public final class BrickBreakerEngine {
         lives = config.startingLives;
         stepCount = 0;
         paddleHitsSinceBrick = 0;
+        targetsHit = 0;
         serveBall();
+        chooseTarget();
+    }
+
+    /**
+     * Pick a new target: the lowest brick left in a random column (one the ball can reach
+     * without going through other bricks). No target if the option is off or no bricks are left.
+     */
+    private void chooseTarget() {
+        target = null;
+        if (!config.targetBrick) {
+            return;
+        }
+        Brick[] lowest = new Brick[config.brickColumns];
+        for (Brick b : bricks) {
+            if (b.alive && (lowest[b.column] == null || b.row > lowest[b.column].row)) {
+                lowest[b.column] = b;
+            }
+        }
+        List<Brick> choices = new ArrayList<>();
+        for (Brick b : lowest) {
+            if (b != null) {
+                choices.add(b);
+            }
+        }
+        if (!choices.isEmpty()) {
+            target = choices.get(random.nextInt(choices.size()));
+        }
     }
 
     /** Start a brand new game from a specific seed. The same seed always gives the same game. */
@@ -149,6 +179,11 @@ public final class BrickBreakerEngine {
                 broken++;
                 paddleHitsSinceBrick = 0;
                 points += hit.points;
+                if (hit == target) {
+                    points += hit.points * (config.targetPointsMultiplier - 1);
+                    targetsHit++;
+                    chooseTarget();
+                }
             }
 
             if (collideWithPaddle()) {
@@ -294,7 +329,20 @@ public final class BrickBreakerEngine {
         if (brick.alive && bricks.contains(brick)) {
             brick.alive = false;
             bricksRemaining--;
+            if (brick == target) {
+                chooseTarget();
+            }
         }
+    }
+
+    /** The brick worth extra points right now, or null if there is none. */
+    public Brick target() {
+        return target;
+    }
+
+    /** Target bricks broken so far this game. */
+    public int targetsHit() {
+        return targetsHit;
     }
 
     public List<Brick> bricks() {

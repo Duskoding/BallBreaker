@@ -43,6 +43,13 @@ public final class GameConfig {
      * at the start of each game and after each lost life. 0 = always straight up.
      */
     public double serveAngleDegrees = 45;
+    /**
+     * One brick at a time is the target: the lowest brick left in a random column, so the ball
+     * can always reach it. Breaking it is worth {@link #targetPointsMultiplier} times its normal
+     * points, then a new target is picked.
+     */
+    public boolean targetBrick = true;
+    public int targetPointsMultiplier = 5;
     /** Seed for the game's randomness (paddle start, serve angle). Same seed, same game. */
     public long seed = 0;
 

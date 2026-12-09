@@ -7,8 +7,10 @@ import duskis.engine.Paddle;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 
@@ -37,12 +39,45 @@ final class GameRenderer {
             g2.fill(new RoundRectangle2D.Double(b.x, b.y, b.width, b.height, 6, 6));
         }
 
+        drawTarget(g2, engine);
+
         Paddle real = engine.paddle();
         drawPaddle(g2, paddleX == real.x ? real : new Paddle(paddleX, real.y, real.width, real.height));
 
         Ball ball = engine.ball();
         g2.setColor(Color.WHITE);
         g2.fill(new Ellipse2D.Double(ball.x - ball.radius, ball.y - ball.radius, ball.radius * 2, ball.radius * 2));
+    }
+
+    /**
+     * Mark the target brick: a pulsing white outline, a crosshair, and how many times its normal
+     * points it is worth.
+     */
+    private static void drawTarget(Graphics2D g2, BrickBreakerEngine engine) {
+        Brick t = engine.target();
+        if (t == null) {
+            return;
+        }
+        // One pulse a second (60 steps), going from faint to full.
+        double pulse = 0.5 + 0.5 * Math.sin(engine.stepCount() * 2 * Math.PI / 60.0);
+        float grow = (float) (2 + 3 * pulse);
+        g2.setColor(new Color(255, 255, 255, (int) (90 + 165 * pulse)));
+        g2.setStroke(new BasicStroke(3f));
+        g2.draw(new RoundRectangle2D.Double(t.x - grow, t.y - grow, t.width + 2 * grow, t.height + 2 * grow, 10, 10));
+
+        double cx = t.x + t.width / 2;
+        double cy = t.y + t.height / 2;
+        double r = t.height / 2 - 3;
+        g2.setColor(Color.WHITE);
+        g2.setStroke(new BasicStroke(2f));
+        g2.draw(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
+        g2.draw(new Line2D.Double(cx - r - 5, cy, cx - r + 3, cy));
+        g2.draw(new Line2D.Double(cx + r - 3, cy, cx + r + 5, cy));
+
+        String label = "x" + engine.config().targetPointsMultiplier;
+        g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
+        g2.drawString(label, (float) (t.x + t.width - g2.getFontMetrics().stringWidth(label) - 4),
+                (float) (cy + 4));
     }
 
     /** Draw the paddle with a gently concave (dipped) top so the bounce behaviour is visible. */

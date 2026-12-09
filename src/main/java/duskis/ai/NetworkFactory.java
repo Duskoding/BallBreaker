@@ -8,6 +8,7 @@ import org.neuroph.core.Connection;
 import org.neuroph.core.Layer;
 import org.neuroph.core.NeuralNetwork;
 import org.neuroph.core.Neuron;
+import org.neuroph.nnet.comp.neuron.BiasNeuron;
 import org.neuroph.nnet.MultiLayerPerceptron;
 import org.neuroph.util.TransferFunctionType;
 
@@ -40,6 +41,67 @@ public final class NetworkFactory {
 
     public static int weightCount(int hiddenNeurons, InputSet inputs, GameConfig config) {
         return create(hiddenNeurons, inputs, config).getWeights().length;
+    }
+
+    /**
+     * Copy a trained network's weights into a network with more inputs, so training can carry on
+     * from it. Both must have the same hidden and output layers, and {@code bigger}'s first inputs
+     * must mean the same as {@code trained}'s. Weights from the extra inputs are set to 0, so the
+     * result plays exactly like {@code trained} until those weights evolve.
+     *
+     * @return {@code bigger}'s weights, in {@link NeuralNetwork#getWeights()} order
+     */
+    public static double[] transplant(NeuralNetwork<?> trained, NeuralNetwork<?> bigger) {
+        if (trained.getLayersCount() != bigger.getLayersCount()) {
+            throw new IllegalArgumentException("networks have different numbers of layers");
+        }
+        List<Double> weights = new ArrayList<>();
+        for (int l = 0; l < bigger.getLayersCount(); l++) {
+            Neuron[] newLayer = bigger.getLayerAt(l).getNeurons();
+            Neuron[] oldLayer = trained.getLayerAt(l).getNeurons();
+            if (l > 0 && newLayer.length != oldLayer.length) {
+                throw new IllegalArgumentException("layer " + l + " has a different size");
+            }
+            for (int n = 0; n < newLayer.length; n++) {
+                for (Connection c : newLayer[n].getInputConnections()) {
+                    Neuron oldFrom = matchingNeuron(c.getFromNeuron(), bigger.getLayerAt(l - 1).getNeurons(),
+                            trained.getLayerAt(l - 1).getNeurons());
+                    Connection old = oldFrom == null ? null : oldLayer[n].getConnectionFrom(oldFrom);
+                    weights.add(old == null ? 0.0 : old.getWeight().getValue());
+                }
+            }
+        }
+        return weights.stream().mapToDouble(Double::doubleValue).toArray();
+    }
+
+    /**
+     * The neuron in {@code oldLayer} that plays the same part as {@code neuron} in {@code newLayer}:
+     * the bias matches the bias, other neurons match by position (ignoring the bias). Null for an
+     * input the old network doesn't have.
+     */
+    private static Neuron matchingNeuron(Neuron neuron, Neuron[] newLayer, Neuron[] oldLayer) {
+        List<Neuron> oldPlain = new ArrayList<>();
+        Neuron oldBias = null;
+        for (Neuron n : oldLayer) {
+            if (n instanceof BiasNeuron) {
+                oldBias = n;
+            } else {
+                oldPlain.add(n);
+            }
+        }
+        if (neuron instanceof BiasNeuron) {
+            return oldBias;
+        }
+        int index = 0;
+        for (Neuron n : newLayer) {
+            if (n == neuron) {
+                return index < oldPlain.size() ? oldPlain.get(index) : null;
+            }
+            if (!(n instanceof BiasNeuron)) {
+                index++;
+            }
+        }
+        return null;
     }
 
     /**

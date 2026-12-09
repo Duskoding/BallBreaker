@@ -103,6 +103,8 @@ public final class Experiments {
             case "life" -> ga.rules.pointsPerLifeLost = Integer.parseInt(value);
             case "stop" -> ga.rules.maxPaddleHitsWithoutBrick = Integer.parseInt(value);
             case "inputs" -> ga.inputSet = InputSet.valueOf(value);
+            case "from" -> ga.startFrom = value;
+            case "target" -> ga.rules.pointsPerTargetBrick = Integer.parseInt(value);
             case "drillGens" -> ga.drillGenerations = Integer.parseInt(value);
             case "drills" -> ga.drillsPerNetwork = Integer.parseInt(value);
             case "aimGens" -> ga.aimDrillGenerations = Integer.parseInt(value);

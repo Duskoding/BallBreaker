@@ -61,6 +61,15 @@ public final class GaConfig {
     /** Starting weights are random in [-initialWeightRange, initialWeightRange]. */
     public double initialWeightRange = 1.0;
 
+    /**
+     * Carry on training from an already trained network instead of random weights: "bundled" for
+     * the network that ships with the game, or a .nnet file. Null starts from random weights.
+     * Its weights are copied into the new network (extra inputs start at 0, see
+     * {@link NetworkFactory#transplant}); the first network of generation 1 is an exact copy and
+     * the rest are mutated copies.
+     */
+    public String startFrom = null;
+
     public long seed = 42;
     /** Where the best network is saved (after each generation, then the final pick). Null to skip saving. */
     public String saveBestTo = "best.nnet";

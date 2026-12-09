@@ -7,7 +7,7 @@ import duskis.engine.StepResult;
 
 /**
  * Plays one full game headlessly and scores it with {@link TrainingRules}. With the default
- * rules: {@code bricks hit x 100 + paddle hits x 10}.
+ * rules: {@code bricks hit x 100 + target bricks x 400 + paddle hits x 10}.
  *
  * <p>The game stops when it is won, when all lives are lost, or when the ball hits the paddle
  * {@code maxPaddleHitsWithoutBrick} times in a row (default 5) without breaking a brick, so a
@@ -59,8 +59,9 @@ public final class FitnessEvaluator {
                 reason = Evaluation.StopReason.NO_PROGRESS;
             }
             if (reason != null) {
-                int fitness = rules.fitness(bricksHit, paddleHits, livesLost);
-                return new Evaluation(fitness, bricksHit, paddleHits, livesLost, engine.stepCount(), reason);
+                int targets = engine.targetsHit();
+                int fitness = rules.fitness(bricksHit, paddleHits, livesLost, targets);
+                return new Evaluation(fitness, bricksHit, paddleHits, livesLost, engine.stepCount(), reason, targets);
             }
         }
     }
