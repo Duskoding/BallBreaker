@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import duskis.engine.Brick;
+import duskis.engine.BrickBreakerEngine;
 import duskis.engine.GameConfig;
 import org.junit.jupiter.api.Test;
 
@@ -42,5 +44,30 @@ class NoTargetTrainingTest {
         assertTrue(withoutTargets >= 4, "expected at least 4 games with no targets, got " + withoutTargets);
         assertFalse(result.championScore().games().stream().allMatch(e -> e.targetsHit() == 0),
                 "the other games should have targets");
+    }
+
+    @Test
+    void withoutTargetsTheNearestReachableBrickStandsIn() {
+        GameConfig noTargets = new GameConfig();
+        noTargets.targetBrick = false;
+        BrickBreakerEngine game = new BrickBreakerEngine(noTargets);
+        game.ball().x = 30;
+        double[] in = new double[InputSet.TARGET.size(noTargets)];
+        InputSet.TARGET.fill(game, in);
+
+        Brick standIn = InputSet.nearestReachableBrick(game);
+        assertEquals(0, standIn.column, "ball at the far left: the leftmost column");
+        assertEquals(noTargets.brickRows - 1, standIn.row, "the lowest brick in it");
+        assertEquals((standIn.x + standIn.width / 2) / noTargets.width, in[6], 1e-9);
+        assertEquals((standIn.y + standIn.height / 2) / noTargets.height, in[7], 1e-9);
+    }
+
+    @Test
+    void realTargetIsUsedWhenThereIsOne() {
+        BrickBreakerEngine game = new BrickBreakerEngine(new GameConfig());
+        Brick target = game.target();
+        double[] in = new double[InputSet.TARGET.size(game.config())];
+        InputSet.TARGET.fill(game, in);
+        assertEquals((target.x + target.width / 2) / game.config().width, in[6], 1e-9);
     }
 }

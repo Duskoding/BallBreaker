@@ -25,7 +25,8 @@ public enum InputSet {
     HITS_AND_COLUMNS(true, true, false),
     /**
      * BASIC plus where the target brick is (its centre x and y, scaled like the ball), so the
-     * network can learn to aim at it. Both are 0 when there is no target.
+     * network can learn to aim at it. With target bricks switched off, the lowest brick in the
+     * column nearest the ball stands in (see {@link #nearestReachableBrick}).
      */
     TARGET(false, false, true);
 
@@ -101,9 +102,33 @@ public enum InputSet {
             }
         }
         if (target) {
-            Brick t = game.target();
+            Brick t = game.target() != null ? game.target() : nearestReachableBrick(game);
             out[i++] = t == null ? 0 : (t.x + t.width / 2) / c.width;
             out[i++] = t == null ? 0 : (t.y + t.height / 2) / c.height;
         }
+    }
+
+    /**
+     * Stand-in target for games without target bricks: the lowest brick left in the column
+     * nearest the ball (a brick the ball can reach). Without it the target inputs would be
+     * 0, 0, a value a network trained with targets never sees, and it plays badly. Null once
+     * every brick is gone.
+     */
+    static Brick nearestReachableBrick(BrickBreakerEngine game) {
+        Brick[] lowest = new Brick[game.config().brickColumns];
+        for (Brick b : game.bricks()) {
+            if (b.alive && (lowest[b.column] == null || b.row > lowest[b.column].row)) {
+                lowest[b.column] = b;
+            }
+        }
+        double ballX = game.ball().x;
+        Brick best = null;
+        for (Brick b : lowest) {
+            if (b != null && (best == null
+                    || Math.abs(b.x + b.width / 2 - ballX) < Math.abs(best.x + best.width / 2 - ballX))) {
+                best = b;
+            }
+        }
+        return best;
     }
 }
