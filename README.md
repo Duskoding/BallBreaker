@@ -33,7 +33,8 @@ Other modes:
 - `./gradlew run --args="--ai"`: watch the AI play (or `--ai some.nnet` for another network)
 - `./gradlew run --args="--bot"`: watch the scripted bot
 
-The paddle starts at a random spot each game; the ball serves straight up from it.
+The paddle starts at a random spot each game, and every serve leaves it at a random angle
+(up to 45° either side of straight up).
 
 #### Run without a GUI
 
@@ -74,7 +75,7 @@ Plays the games back to back with no window and prints wins, scores and speed
 - **Teaching experiments:** `./gradlew experiments --args="'name key=value ...'"` trains and
   tests setups side by side. Keys include `stop`, `life`, `paddle`, `drillGens`, `drills`,
   `inputs`, `seeds`. Findings are in `docs/ai-training-findings.md`. The bundled network on
-  `GenAlgTest` was trained with `./gradlew train --args="drillGens=30 drills=40"`.
+  `Aiming` was trained with `./gradlew train --args="drillGens=15 drills=40 seed=99"`.
 - **Picking the best:** at the end, every generation's winner plays the same 100
   fresh games and the best average is saved to `best.nnet` (git-ignored).
   To make it the AI that ships with the game, copy it to `src/main/resources/best.nnet`.
