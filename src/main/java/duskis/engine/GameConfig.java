@@ -39,10 +39,11 @@ public final class GameConfig {
     /** Start each game with the paddle at a random spot. If false it starts in the centre. */
     public boolean randomPaddleStart = true;
     /**
-     * The ball is served at a random angle up to this many degrees either side of straight up,
-     * at the start of each game and after each lost life. 0 = always straight up.
+     * Serve the ball at a random angle (up to {@link #maxServeAngleDegrees} either side of
+     * straight up) instead of straight up. Applies to every serve, including after a lost life.
      */
-    public double serveAngleDegrees = 45;
+    public boolean randomServeAngle = true;
+    public double maxServeAngleDegrees = 45;
     /**
      * One brick at a time is the target: the lowest brick left in a random column, so the ball
      * can always reach it. Breaking it is worth {@link #targetPointsMultiplier} times its normal
@@ -50,7 +51,7 @@ public final class GameConfig {
      */
     public boolean targetBrick = true;
     public int targetPointsMultiplier = 5;
-    /** Seed for the game's randomness (paddle start, serve angle). Same seed, same game. */
+    /** Seed for the game's randomness (paddle start and serve angles). Same seed, same game. */
     public long seed = 0;
 
     public double paddleY() {

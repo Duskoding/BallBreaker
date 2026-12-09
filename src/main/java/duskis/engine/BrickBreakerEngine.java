@@ -98,13 +98,6 @@ public final class BrickBreakerEngine {
         return half + random.nextDouble() * (config.width - config.paddleWidth);
     }
 
-    private double serveAngle() {
-        if (config.serveAngleDegrees <= 0) {
-            return 0;
-        }
-        return Math.toRadians((random.nextDouble() * 2 - 1) * config.serveAngleDegrees);
-    }
-
     private void buildBricks() {
         bricks.clear();
         double usable = config.width - 2 * config.brickSideMargin;
@@ -121,14 +114,15 @@ public final class BrickBreakerEngine {
         bricksRemaining = bricks.size();
     }
 
-    /**
-     * Put the ball on the centre of the paddle and send it off right away, at a random angle
-     * within {@link GameConfig#serveAngleDegrees} of straight up.
-     */
+    /** Put the ball on the centre of the paddle and serve it right away (straight up, or at a random angle). */
     private void serveBall() {
         ball.x = paddle.x;
         ball.y = paddle.y - ball.radius;
-        setVelocityFromAngle(serveAngle());
+        double angle = 0;
+        if (config.randomServeAngle) {
+            angle = (random.nextDouble() * 2 - 1) * Math.toRadians(config.maxServeAngleDegrees);
+        }
+        setVelocityFromAngle(angle);
         status = GameStatus.PLAYING;
     }
 
