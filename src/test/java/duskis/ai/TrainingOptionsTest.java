@@ -241,4 +241,35 @@ class TrainingOptionsTest {
         net.calculate();
         assertTrue(before[0] != net.getOutput()[0] || before[1] != net.getOutput()[1]);
     }
+
+    @Test
+    void extraInputWeightsStayZeroThroughCatchDrills() {
+        GaConfig ga = new GaConfig();
+        ga.populationSize = 20;
+        ga.generations = 4;
+        ga.drillGenerations = 3;
+        ga.drillsPerNetwork = 3;
+        ga.gamesPerNetwork = 1;
+        ga.validationGames = 2;
+        ga.saveBestTo = null;
+        ga.mutationRate = 1.0;
+        ga.eliteCount = 0;
+        ga.inputSet = InputSet.BRICK_COLUMNS;
+        TrainingResult r = new GeneticTrainer(ga, config).train(stats -> { });
+        int[] extra = NetworkFactory.weightsFromInputs(NetworkFactory.create(8, InputSet.BRICK_COLUMNS, config),
+                NetworkFactory.INPUTS);
+        for (int gen = 0; gen < 3; gen++) {
+            double[] best = r.history().get(gen).bestWeights();
+            for (int index : extra) {
+                assertEquals(0.0, best[index], "generation " + (gen + 1) + " weight " + index);
+            }
+        }
+        // The first non-drill generation is bred with mutation, so they change from then on.
+        double[] after = r.history().get(3).bestWeights();
+        boolean anyChanged = false;
+        for (int index : extra) {
+            anyChanged |= after[index] != 0.0;
+        }
+        assertTrue(anyChanged);
+    }
 }

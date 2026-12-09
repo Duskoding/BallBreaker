@@ -54,6 +54,10 @@ public final class GeneticTrainer {
                 ? NetworkFactory.weightsFromInputs(NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game),
                         NetworkFactory.INPUTS)
                 : new int[0];
+        boolean[] frozenWeights = new boolean[genes];
+        for (int index : extraInputWeights) {
+            frozenWeights[index] = true;
+        }
         double[][] population = new double[ga.populationSize][];
         for (int i = 0; i < population.length; i++) {
             population[i] = randomGenome(genes);
@@ -83,7 +87,11 @@ public final class GeneticTrainer {
                 onGeneration.accept(stats);
 
                 if (gen < ga.generations) {
-                    population = nextGeneration(population, scores, ranking);
+                    // Extra-input weights stay frozen while networks practise on full-board catch
+                    // drills, where those inputs never change and so nothing could select them.
+                    boolean nextIsCatchDrills = gen + 1 <= ga.drillGenerations;
+                    population = nextGeneration(population, scores, ranking,
+                            nextIsCatchDrills ? frozenWeights : null);
                 }
             }
             return pickChampion(history, pool, workers);
@@ -147,7 +155,8 @@ public final class GeneticTrainer {
         return order;
     }
 
-    private double[][] nextGeneration(double[][] population, Score[] scores, Integer[] ranking) {
+    /** Breed the next generation. Weights marked in {@code frozen} (may be null) are not mutated. */
+    private double[][] nextGeneration(double[][] population, Score[] scores, Integer[] ranking, boolean[] frozen) {
         double[][] next = new double[population.length][];
         int elites = Math.min(ga.eliteCount, population.length);
         for (int i = 0; i < elites; i++) {
@@ -156,7 +165,7 @@ public final class GeneticTrainer {
         for (int i = elites; i < next.length; i++) {
             double[] mum = population[tournament(scores)];
             double[] dad = population[tournament(scores)];
-            next[i] = mutate(crossover(mum, dad));
+            next[i] = mutate(crossover(mum, dad), frozen);
         }
         return next;
     }
@@ -180,10 +189,14 @@ public final class GeneticTrainer {
         return child;
     }
 
-    private double[] mutate(double[] genome) {
+    private double[] mutate(double[] genome, boolean[] frozen) {
         for (int i = 0; i < genome.length; i++) {
             if (random.nextDouble() < ga.mutationRate) {
-                genome[i] += random.nextGaussian() * ga.mutationStrength;
+                // Always draw, so freezing doesn't change the random sequence for other weights.
+                double nudge = random.nextGaussian() * ga.mutationStrength;
+                if (frozen == null || !frozen[i]) {
+                    genome[i] += nudge;
+                }
             }
         }
         return genome;
