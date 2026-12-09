@@ -66,7 +66,8 @@ The catch drill (1,000 random drops) is about the same for all three networks: 8
 - `best.nnet` is the only network that really aims. It is the best whenever target bricks
   are in the game, even under your original formula.
 - Without target bricks, its target inputs are always 0. It then plays too safely, the
-  5-hit rule ends its games early, and `six-input.nnet` is better.
+  5-hit rule ends its games early, and `six-input.nnet` is better. The other session
+  confirmed this on its own 1,000 games (3,536 fitness, 1% of boards cleared).
 - `six-input.nnet` is the best network that sticks to your original 6 inputs and
   original game.
 
@@ -84,7 +85,10 @@ The catch drill (1,000 random drops) is about the same for all three networks: 8
 
 1. **Target bricks are ON by default, and the default fitness adds +400 per target.** Set
    `targetBrick = false` and `pointsPerTargetBrick = 0` for the original game and formula.
-2. **`best.nnet` was trained with 40 generations and 5 games per network**, not 30.
+2. **`best.nnet` was trained with 40 generations and 5 games per network**, not 30. Its
+   second round also used a −1000 miss penalty. That made no difference: runs with no
+   penalty, −2000, or paddle hits worth 100 gave the identical network, so the gains came
+   from the extra training.
 3. **`six-input.nnet` used catch drills** for its first 15 of 30 generations.
 4. **Both branches added the random serve angle** and random paddle start, which you
    asked for.
