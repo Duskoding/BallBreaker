@@ -45,7 +45,7 @@ class TargetBrickTest {
     }
 
     @Test
-    void breakingTheTargetScoresExtraAndPicksANewOne() {
+    void breakingTheTargetScoresExtraAndPicksNewOne() {
         BrickBreakerEngine engine = new BrickBreakerEngine();
         engine.reset(5);
         Brick target = engine.target();

@@ -193,7 +193,7 @@ public final class AiViewerPanel extends JPanel {
         g2.scale(scale, scale);
 
         Graphics2D game = (Graphics2D) g2.create(0, 0, gameWidth, gameHeight);
-        GameRenderer.drawWorld(game, engine, smoothPaddle ? paddleSmoother.x() : engine.paddle().x);
+        GameRenderer.drawWorld(game, engine, smoothPaddle ? paddleSmoother.drawnX() : engine.paddle().x);
         drawGameHud(game);
         game.dispose();
 
@@ -344,7 +344,7 @@ public final class AiViewerPanel extends JPanel {
                 Neuron n = neurons.get(i);
                 double[] p = pos.get(n);
                 double out = n.getOutput();
-                boolean bias = n instanceof BiasNeuron;
+                final boolean bias = n instanceof BiasNeuron;
 
                 g2.setColor(activationColor(out));
                 Ellipse2D circle = new Ellipse2D.Double(p[0] - radius, p[1] - radius, radius * 2, radius * 2);

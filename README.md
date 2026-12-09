@@ -114,8 +114,10 @@ Plays the games back to back with no window and prints wins, scores and speed
   mutation (10% of weights, σ 0.3). Settings are in `GaConfig`.
 - **Teaching experiments:** `./gradlew experiments --args="'name key=value ...'"` trains and
   tests setups side by side. Keys include `stop`, `life`, `paddle`, `drillGens`, `drills`,
-  `inputs`, `seeds`. Findings are in `docs/ai-training-findings.md`. The bundled network on
-  `GenAlgTest` was trained with `./gradlew train --args="drillGens=30 drills=40"`.
+  `inputs`, `seeds`. Findings are in `docs/ai-training-findings.md`.
+- **`six-input.nnet`** is the best network that uses only the original 6 inputs (from the
+  `Aiming` branch): `./gradlew train --args="drillGens=15 drills=40 seed=99"`, i.e. 15 generations
+  of catch drills, then 15 of normal games under the original fitness.
 - **Picking the best:** at the end, every generation's winner plays the same 100
   fresh games and the best average is saved to `best.nnet` (git-ignored).
   To make it the AI that ships with the game, copy it to `src/main/resources/best.nnet`.

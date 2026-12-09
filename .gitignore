@@ -54,3 +54,4 @@ build/
 *.nnet
 !src/main/resources/best.nnet
 experiments.md
+!src/main/resources/six-input.nnet

@@ -56,6 +56,14 @@ public final class BrickBreakerEngine {
         chooseTarget();
     }
 
+    /** Start a brand new game from a specific seed. The same seed always gives the same game. */
+    public void reset(long seed) {
+        // java.util.Random gives almost the same first number for nearby seeds (1, 2, 3...),
+        // so scramble the seed first to make every seed give an unrelated start.
+        random.setSeed(new SplittableRandom(seed).nextLong());
+        reset();
+    }
+
     /**
      * Pick a new target: the lowest brick left in a random column (one the ball can reach
      * without going through other bricks). No target if the option is off or no bricks are left.
@@ -82,13 +90,6 @@ public final class BrickBreakerEngine {
         }
     }
 
-    /** Start a brand new game from a specific seed. The same seed always gives the same game. */
-    public void reset(long seed) {
-        // java.util.Random gives almost the same first number for nearby seeds (1, 2, 3...),
-        // so scramble the seed first to make every seed give an unrelated start.
-        random.setSeed(new SplittableRandom(seed).nextLong());
-        reset();
-    }
 
     private double startingPaddleX() {
         if (!config.randomPaddleStart) {

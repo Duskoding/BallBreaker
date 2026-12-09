@@ -111,6 +111,8 @@ public class Main {
                     choices.add(new AiViewerPanel.Choice("bundled (src/main/resources/best.nnet)", n)));
             BundledNetwork.load(BundledNetwork.BEFORE_AIMING).ifPresent(n ->
                     choices.add(new AiViewerPanel.Choice("before aim training", n)));
+            BundledNetwork.load(BundledNetwork.SIX_INPUT).ifPresent(n ->
+                    choices.add(new AiViewerPanel.Choice("six inputs, drills then games (six-input.nnet)", n)));
             File trained = new File("best.nnet");
             if (trained.isFile()) {
                 try {

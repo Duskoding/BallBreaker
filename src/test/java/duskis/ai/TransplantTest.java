@@ -68,4 +68,10 @@ class TransplantTest {
         TrainingResult result = new GeneticTrainer(ga, config).train(stats -> { });
         assertEquals(NetworkFactory.weightCount(8, InputSet.TARGET, config), result.champion().length);
     }
+
+    @Test
+    void sixInputNetworkIsBundled() {
+        assertEquals(NetworkFactory.INPUTS,
+                BundledNetwork.load(BundledNetwork.SIX_INPUT).orElseThrow().getInputsCount());
+    }
 }

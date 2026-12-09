@@ -219,3 +219,115 @@ on the seed.
 - **Then teach aiming:** once catching is solid, train on games while still mixing in some
   drills, so catching isn't forgotten. Then try the E/F inputs and the stop-rule changes
   for aiming.
+
+## Aiming (branch `Aiming`)
+
+Goal: once the AI can catch, teach it to send the ball where the bricks are. Every
+setup used 1000 networks × 30 generations, trained with 3 GA seeds, and the same tests
+as above. There is also a new **aim drill**: the board is mostly cleared (1–3 columns
+keep some bricks), the ball is dropped at a random angle, and the drill succeeds if the
+player catches it **and** the return shot hits a brick. Full results are in
+[`aiming-experiments-results.md`](aiming-experiments-results.md).
+
+### How much aiming is possible
+
+On the aim drill, with the ball always caught:
+
+| Strategy | Return shot hits a brick |
+|---|---|
+| Catch at the centre | 31.1% |
+| Catch 50% off centre | 49.1% |
+| Always catch at the edge (steep return) | 62.6% |
+| Best catch spot chosen per drill | **88.9%** |
+
+So aiming is worth up to about +40 percentage points over plain catching.
+
+### Attempt 1: aim drills and board inputs (straight-up serve)
+
+- **Training stages added:** catch drills, then aim drills (1 point for a catch, more for
+  hitting a brick), and optionally games with some catch drills mixed in.
+- **Board inputs (option F)** report how much of each column is cleared (0 = full).
+- **Two bugs fixed along the way:**
+  - The column inputs used to read 1.0 for a full board. Ten constant 1.0 inputs swamped
+    the hidden neurons, and catching fell from 77% to 52%. They now read 0 for a full
+    board.
+  - Their weights now start at 0 and are not mutated during catch drills. Otherwise they
+    drift to random values while nothing can select them, then disrupt the network as
+    soon as bricks start breaking. With both fixes, column inputs no longer hurt
+    catching (71% against 77%).
+- **Result: no setup learned to aim.** Aim-drill scores of trained networks were 29–37%,
+  below what a good catcher gets by luck (45–52%).
+  - When hitting a brick is worth a lot, selection chases lucky hits and catching decays.
+  - When catching is worth more, the population keeps catching but doesn't improve its
+    aim.
+
+### The real blocker: the straight-up serve
+
+The serve always went straight up, and bricks only reverse the ball's vertical
+direction. So a paddle that never moved never missed. In real games, standing still was
+always safe, and only moving was ever punished. Games could therefore never teach
+catching **or** aiming, and anything learned in drills was undone by later game
+generations.
+
+**Fix:** the serve now leaves at a random angle up to 45° either side of vertical, on
+every serve (`GameConfig.randomServeAngle`, `maxServeAngleDegrees`). Standing still now
+loses every game (it used to lose none).
+
+| Player (500 games) | Bricks / game | Lost all lives |
+|---|---|---|
+| Stand still, straight serve | 6.9 | 0% |
+| Stand still, angled serve | 4.7 | **100%** |
+
+### Attempt 2: with the random serve angle (6 original inputs unless stated)
+
+| Setup (mean of 3 seeds) | Catch drill | Bricks / game | Lost all lives | Won |
+|---|---|---|---|---|
+| Games only, original rules | 49.7% (was 15.6%) | 22.7 | 82% | 0% |
+| Games only, + column inputs | 37.9% | 7.3 | 100% | 0% |
+| 10 catch-drill generations → 20 game generations, + column inputs | 49.0% | 11.1 | 99% | 0% |
+| 30 generations of catch drills | 76.7% | 32.2 | 66% | 5% |
+| 10 catch-drill generations → 20 game generations | 63.9% | 19.7 | 80% | 0% |
+| **15 catch-drill generations → 15 game generations** | **75.1%** | **37.1** | **38%** | **15%** |
+| 15 catch-drill generations → 15 game generations with drills mixed in | 68.5% | 23.9 | 93% | 3% |
+| 15 catch-drill generations → 15 aim-drill generations | 77.1% | 32.9 | 62% | 5% |
+
+### What we learned
+
+1. **With an angled serve, plain games now teach catching.** Using your original rules
+   and inputs, catching rose from 15.6% to 49.7%. The 5-hit stop rule hardly ever
+   triggers now, because the ball rarely gets stuck in a loop.
+2. **Best recipe: catch drills first, then plain games.** With the straight serve, the
+   game generations undid the catching. Now they build on it: in the best run, the game
+   score climbed from about 2,000 to about 6,400 during the game generations.
+3. **The 6 original inputs are enough.** The column inputs still make games training
+   worse: networks lose every game, and the champion comes from an early generation.
+   Getting those to help is future work.
+4. **Seeds still matter.** In the best recipe, 2 of 3 seeds are strong and one is weak
+   (13 bricks).
+
+### Best network (bundled on `Aiming`)
+
+`./gradlew train --args="drillGens=15 drills=40 seed=99"`:
+
+| | Catch drill | Bricks / game | Misses / game | Won |
+|---|---|---|---|---|
+| Previous best (PR 4), angled serve | 89.5% | 55.2 | 0.01 | 14% |
+| **New best** | 88.2% | **57.2** | 0.65 | **42%** |
+| Scripted bot (reference) | 89.5% | 56.9 | 0.00 | 34% |
+
+It wins three times as often as the previous network, and more often than the scripted
+bot.
+
+**Caution:** its aim-drill score (43.8%) is no better than a good catcher gets by luck, so
+this is **not yet proof of deliberate aiming**. More likely the game generations taught it
+to keep the ball in play from awkward angles and to return it at useful angles, which lets
+it finish more boards. Real aiming, where it picks the catch spot from where the bricks
+are, is still open.
+
+### Suggested next steps
+
+- **Use more seeds:** train the best recipe with 5–10 seeds and keep the best. Each run
+  takes about 30 s.
+- **Fix the column inputs for games:** for example, a smaller mutation size for those
+  weights only, or a few more hidden neurons.
+- **Try other serve angles:** ±30° and ±60°.

@@ -36,7 +36,8 @@ final class PaddleSmoother {
         started = true;
     }
 
-    double x() {
+    /** Where the paddle is drawn right now. */
+    double drawnX() {
         return x;
     }
 }

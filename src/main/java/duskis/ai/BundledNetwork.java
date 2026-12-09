@@ -16,6 +16,12 @@ public final class BundledNetwork {
     /** The network from before aim training (6 inputs, no target), kept to compare against. */
     public static final String BEFORE_AIMING = "/before-aiming.nnet";
 
+    /**
+     * The best network using only the original 6 inputs: 15 generations of catch drills, then 15
+     * of normal games under the original fitness (from the Aiming branch).
+     */
+    public static final String SIX_INPUT = "/six-input.nnet";
+
     /** The bundled network, or empty if the game was built without one. */
     public static Optional<NeuralNetwork<?>> load() {
         return load(RESOURCE);
