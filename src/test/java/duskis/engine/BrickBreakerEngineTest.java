@@ -71,12 +71,40 @@ class BrickBreakerEngineTest {
         BrickBreakerEngine engine = new BrickBreakerEngine();
         assertEquals(GameStatus.PLAYING, engine.status());
         assertEquals(engine.paddle().x, engine.ball().x, EPS);
-        assertEquals(0, engine.ball().vx, EPS);
         assertTrue(engine.ball().vy < 0);
 
         double startY = engine.ball().y;
         engine.step(Action.NONE);
         assertTrue(engine.ball().y < startY, "ball should already be moving up");
+    }
+
+    @Test
+    void serveAngleIsRandomButWithinLimitAndRepeatable() {
+        BrickBreakerEngine engine = new BrickBreakerEngine();
+        double max = engine.config().serveAngleDegrees;
+        Set<Long> angles = new HashSet<>();
+        for (long seed = 0; seed < 50; seed++) {
+            engine.reset(seed);
+            double angle = Math.toDegrees(Math.atan2(engine.ball().vx, -engine.ball().vy));
+            assertTrue(Math.abs(angle) <= max + EPS, "serve " + angle + " is beyond " + max);
+            assertTrue(engine.ball().vy < 0, "serve goes up");
+            angles.add(Math.round(angle));
+        }
+        assertTrue(angles.size() > 20, "serve angles should vary: " + angles);
+
+        engine.reset(7);
+        double vx = engine.ball().vx;
+        engine.reset(7);
+        assertEquals(vx, engine.ball().vx, EPS, "same seed, same serve");
+    }
+
+    @Test
+    void serveAngleZeroGoesStraightUp() {
+        GameConfig config = new GameConfig();
+        config.serveAngleDegrees = 0;
+        BrickBreakerEngine engine = new BrickBreakerEngine(config);
+        assertEquals(0, engine.ball().vx, EPS);
+        assertTrue(engine.ball().vy < 0);
     }
 
     @Test
@@ -232,6 +260,7 @@ class BrickBreakerEngineTest {
     void randomStartCanBeTurnedOff() {
         GameConfig config = new GameConfig();
         config.randomPaddleStart = false;
+        config.serveAngleDegrees = 0;
         BrickBreakerEngine engine = new BrickBreakerEngine(config);
         engine.reset(99);
         assertEquals(config.width / 2, engine.paddle().x, EPS);

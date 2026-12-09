@@ -38,7 +38,12 @@ public final class GameConfig {
 
     /** Start each game with the paddle at a random spot. If false it starts in the centre. */
     public boolean randomPaddleStart = true;
-    /** Seed for the game's randomness (the paddle's starting spot). Same seed, same game. */
+    /**
+     * The ball is served at a random angle up to this many degrees either side of straight up,
+     * at the start of each game and after each lost life. 0 = always straight up.
+     */
+    public double serveAngleDegrees = 45;
+    /** Seed for the game's randomness (paddle start, serve angle). Same seed, same game. */
     public long seed = 0;
 
     public double paddleY() {

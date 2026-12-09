@@ -50,7 +50,9 @@ Other modes:
   3 seconds the viewer says so.
   It also keeps a tally of games, wins and average score.
 
-The paddle starts at a random spot each game; the ball serves straight up from it.
+The paddle starts at a random spot each game, and the ball is served from it at a random angle
+up to 45° either side of straight up (also after each lost life). Set `GameConfig.serveAngleDegrees`
+to change the range, or 0 for a straight-up serve.
 
 #### Run without a GUI
 

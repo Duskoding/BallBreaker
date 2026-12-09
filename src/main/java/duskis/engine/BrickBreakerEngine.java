@@ -11,7 +11,7 @@ import java.util.SplittableRandom;
  *
  * <p>The engine knows nothing about drawing or the keyboard: you call {@link #step(Action)} once
  * per frame and it advances the world by one fixed timestep, so the game plays the same
- * regardless of frame rate. The only randomness (where the paddle starts) comes from a seeded
+ * regardless of frame rate. The only randomness (where the paddle starts, the serve angle) comes from a seeded
  * {@link Random}, so a game can always be replayed exactly with {@link #reset(long)}.
  */
 public final class BrickBreakerEngine {
@@ -68,6 +68,13 @@ public final class BrickBreakerEngine {
         return half + random.nextDouble() * (config.width - config.paddleWidth);
     }
 
+    private double serveAngle() {
+        if (config.serveAngleDegrees <= 0) {
+            return 0;
+        }
+        return Math.toRadians((random.nextDouble() * 2 - 1) * config.serveAngleDegrees);
+    }
+
     private void buildBricks() {
         bricks.clear();
         double usable = config.width - 2 * config.brickSideMargin;
@@ -84,11 +91,14 @@ public final class BrickBreakerEngine {
         bricksRemaining = bricks.size();
     }
 
-    /** Put the ball on the centre of the paddle and send it straight up right away. */
+    /**
+     * Put the ball on the centre of the paddle and send it off right away, at a random angle
+     * within {@link GameConfig#serveAngleDegrees} of straight up.
+     */
     private void serveBall() {
         ball.x = paddle.x;
         ball.y = paddle.y - ball.radius;
-        setVelocityFromAngle(0);
+        setVelocityFromAngle(serveAngle());
         status = GameStatus.PLAYING;
     }
 

@@ -35,6 +35,7 @@ class GeneticTrainerTest {
         Controller standStill = game -> Action.NONE;
         GameConfig centred = new GameConfig();
         centred.randomPaddleStart = false;
+        centred.serveAngleDegrees = 0;
         Evaluation e = new FitnessEvaluator(new BrickBreakerEngine(centred)).play(standStill, 0);
 
         assertEquals(Evaluation.StopReason.NO_PROGRESS, e.stopReason());

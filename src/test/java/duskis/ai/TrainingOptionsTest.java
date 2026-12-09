@@ -36,6 +36,7 @@ class TrainingOptionsTest {
         // it bounces straight up and down until the 5-hit rule stops the game.
         GameConfig centred = new GameConfig();
         centred.randomPaddleStart = false;
+        centred.serveAngleDegrees = 0;
         Controller runLeft = game -> Action.LEFT;
         Evaluation e = new FitnessEvaluator(new BrickBreakerEngine(centred), rules).play(runLeft, 0);
         assertEquals(1, e.livesLost());
@@ -48,6 +49,7 @@ class TrainingOptionsTest {
     void stopLimitIsConfigurable() {
         GameConfig centred = new GameConfig();
         centred.randomPaddleStart = false;
+        centred.serveAngleDegrees = 0;
         TrainingRules rules = new TrainingRules();
         rules.maxPaddleHitsWithoutBrick = 20;
         Evaluation e = new FitnessEvaluator(new BrickBreakerEngine(centred), rules).play(game -> Action.NONE, 0);
@@ -70,6 +72,7 @@ class TrainingOptionsTest {
     void extraInputsDescribeTheBoard() {
         GameConfig centred = new GameConfig();
         centred.randomPaddleStart = false;
+        centred.serveAngleDegrees = 0;
         BrickBreakerEngine game = new BrickBreakerEngine(centred);
         double[] in = new double[InputSet.HITS_AND_COLUMNS.size(centred)];
         InputSet.HITS_AND_COLUMNS.fill(game, in);
