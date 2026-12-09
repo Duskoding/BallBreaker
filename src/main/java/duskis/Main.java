@@ -1,6 +1,7 @@
 package duskis;
 
 import duskis.ai.BundledNetwork;
+import duskis.ai.InputSet;
 import duskis.ai.NeuralController;
 import duskis.engine.BrickBreakerEngine;
 import duskis.engine.Controller;
@@ -12,6 +13,8 @@ import duskis.gui.KeyboardController;
 import duskis.sim.TrackingBot;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -28,7 +31,7 @@ import org.neuroph.core.NeuralNetwork;
  *   <li>{@code --ai [file]}: watch a neural network play (default: the bundled one)</li>
  *   <li>{@code --bot}: watch the scripted bot</li>
  *   <li>{@code --view [file]}: watch a trained network play with its neurons and weights shown
- *       live beside the game (default: best.nnet from your last training run, else the bundled one)</li>
+ *       live beside the game (default: the bundled network; L switches to best.nnet from your last training run)</li>
  * </ul>
  * To play many games with no window, use {@link duskis.sim.HeadlessRunner} or
  * {@link duskis.ai.GeneticTrainer} instead.
@@ -64,24 +67,32 @@ public class Main {
         });
     }
 
-    /** The AI viewer for {@code --view [file]}. */
+    /**
+     * The AI viewer for {@code --view [file]}. With no file it starts with the bundled network
+     * (known to play well); your last training run's best.nnet, if there is one, is a press of L away.
+     */
     private static AiViewerPanel viewer(String[] args, GameConfig config) {
-        NeuralNetwork<?> network;
-        String source;
-        File trained = new File("best.nnet");
+        List<AiViewerPanel.Choice> choices = new ArrayList<>();
         if (args.length > 1) {
-            network = NeuralNetwork.createFromFile(args[1]);
-            source = args[1];
-        } else if (trained.isFile()) {
-            network = NeuralNetwork.createFromFile(trained);
-            source = "best.nnet (your last training run)";
+            choices.add(new AiViewerPanel.Choice(args[1], NeuralNetwork.createFromFile(args[1])));
         } else {
-            network = BundledNetwork.load()
-                    .orElseThrow(() -> new IllegalStateException("no bundled network; pass a file"));
-            source = "bundled (src/main/resources/best.nnet)";
+            BundledNetwork.load().ifPresent(n ->
+                    choices.add(new AiViewerPanel.Choice("bundled (src/main/resources/best.nnet)", n)));
+            File trained = new File("best.nnet");
+            if (trained.isFile()) {
+                try {
+                    NeuralNetwork<?> n = NeuralNetwork.createFromFile(trained);
+                    InputSet.forInputCount(n.getInputsCount(), config);
+                    choices.add(new AiViewerPanel.Choice("best.nnet (your last training run)", n));
+                } catch (RuntimeException e) {
+                    System.err.println("Skipping " + trained.getAbsolutePath() + ": " + e.getMessage());
+                }
+            }
         }
-        System.out.println("Viewing " + source);
-        return new AiViewerPanel(new BrickBreakerEngine(config), network, source);
+        if (choices.isEmpty()) {
+            throw new IllegalStateException("no bundled network and no best.nnet; pass a file");
+        }
+        return new AiViewerPanel(new BrickBreakerEngine(config), choices);
     }
 
     private static Controller chooseController(String[] args, GameConfig config) {

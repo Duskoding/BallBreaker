@@ -40,7 +40,8 @@ import org.neuroph.nnet.comp.neuron.BiasNeuron;
  * The output the AI picked this step is outlined.
  *
  * <p>Keys: Space pause, N step once (while paused), + / - speed, R new game,
- * A toggle auto-restart, W toggle showing every weight vs. only the active ones.
+ * A toggle auto-restart, W toggle showing every weight vs. only the active ones,
+ * L switch to the next network (e.g. bundled vs. your last training run).
  */
 public final class AiViewerPanel extends JPanel {
     private static final int NET_WIDTH = 520;
@@ -53,12 +54,22 @@ public final class AiViewerPanel extends JPanel {
     private static final Color DIM = new Color(0x7F8C8D);
     private static final int AUTO_RESTART_FRAMES = 60;
 
+    /** How long the paddle can stay put before the viewer says the AI isn't moving it. */
+    private static final int STILL_WARNING_STEPS = 180;
+
+    /** A network the viewer can show, and where it came from. */
+    public record Choice(String source, NeuralNetwork<?> network) {
+    }
+
     private final BrickBreakerEngine engine;
-    private final NeuralController ai;
-    private final NeuralNetwork<?> network;
-    private final String source;
-    private final String[] inputLabels;
-    private final InputSet inputSet;
+    private final List<Choice> choices;
+    private int choiceIndex;
+    private NeuralController ai;
+    private NeuralNetwork<?> network;
+    private String source;
+    private String[] inputLabels;
+    private InputSet inputSet;
+    private int stepsPaddleStill;
     private final int gameWidth;
     private final int gameHeight;
 
@@ -75,14 +86,14 @@ public final class AiViewerPanel extends JPanel {
     private long totalScore;
     private int bestScore;
 
-    public AiViewerPanel(BrickBreakerEngine engine, NeuralNetwork<?> network, String source) {
+    public AiViewerPanel(BrickBreakerEngine engine, List<Choice> choices) {
+        if (choices.isEmpty()) {
+            throw new IllegalArgumentException("no network to show");
+        }
         this.engine = engine;
-        this.network = network;
-        this.ai = new NeuralController(network);
-        this.source = source;
+        this.choices = List.copyOf(choices);
         GameConfig config = engine.config();
-        this.inputSet = InputSet.forInputCount(network.getInputsCount(), config);
-        this.inputLabels = inputSet.labels(config);
+        use(0);
         this.gameWidth = (int) config.width;
         this.gameHeight = (int) config.height;
 
@@ -91,11 +102,21 @@ public final class AiViewerPanel extends JPanel {
         setFocusable(true);
         addKeyListener(new Keys());
 
-        ai.onNewGame();
         // Run once so the network shows real values before the first frame.
-        lastAction = ai.decide(engine);
+        newGame();
         int frameMillis = (int) Math.round(config.dt * 1000);
         new Timer(frameMillis, e -> frame()).start();
+    }
+
+    private void use(int index) {
+        Choice choice = choices.get(index);
+        choiceIndex = index;
+        network = choice.network();
+        source = choice.source();
+        ai = new NeuralController(network);
+        inputSet = InputSet.forInputCount(network.getInputsCount(), engine.config());
+        inputLabels = inputSet.labels(engine.config());
+        System.out.println("AI viewer: playing " + source);
     }
 
     private void frame() {
@@ -117,8 +138,10 @@ public final class AiViewerPanel extends JPanel {
     }
 
     private void stepOnce() {
+        double before = engine.paddle().x;
         lastAction = ai.decide(engine);
         engine.step(lastAction);
+        stepsPaddleStill = engine.paddle().x == before ? stepsPaddleStill + 1 : 0;
         if (engine.isOver()) {
             gamesFinished++;
             totalScore += engine.score();
@@ -137,6 +160,7 @@ public final class AiViewerPanel extends JPanel {
         lastAction = ai.decide(engine);
         framesSinceOver = 0;
         stepBudget = 0;
+        stepsPaddleStill = 0;
     }
 
     @Override
@@ -184,6 +208,15 @@ public final class AiViewerPanel extends JPanel {
         } else if (paused) {
             message = "Paused  (Space to resume, N to step)";
         }
+        if (!engine.isOver() && stepsPaddleStill >= STILL_WARNING_STEPS) {
+            g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
+            g2.setColor(new Color(0xF1C40F));
+            String warn = "This AI isn't moving the paddle (it keeps picking "
+                    + (lastAction == Action.NONE ? "STOP" : lastAction) + ")";
+            String hint = choices.size() > 1 ? "Press L to try the other network" : "Try a better-trained network";
+            g2.drawString(warn, (gameWidth - g2.getFontMetrics().stringWidth(warn)) / 2, gameHeight / 2 + 110);
+            g2.drawString(hint, (gameWidth - g2.getFontMetrics().stringWidth(hint)) / 2, gameHeight / 2 + 132);
+        }
         if (message != null) {
             g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 22));
             FontMetrics fm = g2.getFontMetrics();
@@ -196,7 +229,13 @@ public final class AiViewerPanel extends JPanel {
         int x = 16;
         g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
         g2.setColor(Color.WHITE);
-        g2.drawString("Trained AI: " + source, x, 24);
+        g2.drawString("AI: " + source, x, 24);
+        if (choices.size() > 1) {
+            int after = x + g2.getFontMetrics().stringWidth("AI: " + source) + 6;
+            g2.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
+            g2.setColor(DIM);
+            g2.drawString("(" + (choiceIndex + 1) + "/" + choices.size() + ", L to switch)", after, 24);
+        }
 
         g2.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
         g2.setColor(TEXT);
@@ -210,7 +249,7 @@ public final class AiViewerPanel extends JPanel {
         g2.drawString(String.format("Speed: %sx%s   Auto-restart: %s",
                 fmtSpeed(SPEEDS[speedIndex]), paused ? " (paused)" : "", autoRestart ? "on" : "off"), x, 80);
         g2.setColor(DIM);
-        g2.drawString("Space pause · N step · +/- speed · R new game · A auto · W weights", x, 98);
+        g2.drawString("Space pause · N step · +/- speed · R new game · A auto · W weights · L network", x, 98);
     }
 
     private void drawNetwork(Graphics2D g2) {
@@ -379,6 +418,16 @@ public final class AiViewerPanel extends JPanel {
                 case KeyEvent.VK_R -> newGame();
                 case KeyEvent.VK_A -> autoRestart = !autoRestart;
                 case KeyEvent.VK_W -> showAllWeights = !showAllWeights;
+                case KeyEvent.VK_L -> {
+                    if (choices.size() > 1) {
+                        use((choiceIndex + 1) % choices.size());
+                        gamesFinished = 0;
+                        wins = 0;
+                        totalScore = 0;
+                        bestScore = 0;
+                        newGame();
+                    }
+                }
                 default -> {
                 }
             }

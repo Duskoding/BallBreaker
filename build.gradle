@@ -67,7 +67,7 @@ tasks.register('experiments', JavaExec) {
 }
 
 // Watch a trained network play, with the network drawn live beside the game:
-//   ./gradlew view                         best.nnet from your last training run, else the bundled one
+//   ./gradlew view                         the bundled network (L switches to your best.nnet)
 //   ./gradlew view -Pnet=some.nnet          a specific network
 tasks.register('view', JavaExec) {
     group = 'application'
