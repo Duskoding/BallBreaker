@@ -97,7 +97,7 @@ public final class AiViewerPanel extends JPanel {
         this.gameWidth = (int) config.width;
         this.gameHeight = (int) config.height;
 
-        setPreferredSize(new Dimension(gameWidth + NET_WIDTH, gameHeight));
+        setPreferredSize(new Dimension(designWidth(), gameHeight));
         setBackground(GameRenderer.BACKGROUND);
         setFocusable(true);
         addKeyListener(new Keys());
@@ -106,6 +106,16 @@ public final class AiViewerPanel extends JPanel {
         newGame();
         int frameMillis = (int) Math.round(config.dt * 1000);
         new Timer(frameMillis, e -> frame()).start();
+    }
+
+    /** Width of the whole picture (game plus network) before it is scaled to fit the window. */
+    public int designWidth() {
+        return gameWidth + NET_WIDTH;
+    }
+
+    /** Height of the whole picture before it is scaled to fit the window. */
+    public int designHeight() {
+        return gameHeight;
     }
 
     private void use(int index) {
@@ -169,6 +179,12 @@ public final class AiViewerPanel extends JPanel {
         Graphics2D g2 = (Graphics2D) g;
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+        // Everything is drawn at its normal size and then scaled to fit the window, keeping its
+        // shape, so the viewer works on any screen size and when the window is resized.
+        double scale = Math.min(getWidth() / (double) designWidth(), getHeight() / (double) gameHeight);
+        g2.translate((getWidth() - designWidth() * scale) / 2, (getHeight() - gameHeight * scale) / 2);
+        g2.scale(scale, scale);
 
         Graphics2D game = (Graphics2D) g2.create(0, 0, gameWidth, gameHeight);
         GameRenderer.drawWorld(game, engine);

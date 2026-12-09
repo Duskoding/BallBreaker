@@ -46,7 +46,8 @@ Other modes:
   from your last `./gradlew train` in the project folder, press L to switch to it.
   `./gradlew view -Pnet=some.nnet` picks a file (same as `./gradlew run --args="--view some.nnet"`).
   Keys: Space pause, N step one frame, +/- speed (0.25x to 64x), R new game, A auto-restart,
-  W show all weights / only active ones, L switch network. If the AI leaves the paddle still for
+  W show all weights / only active ones, L switch network. The window opens sized to fit your
+  screen; drag its edges or maximize it to make it any size you like, and everything scales to fit. If the AI leaves the paddle still for
   3 seconds the viewer says so.
   It also keeps a tally of games, wins and average score.
 

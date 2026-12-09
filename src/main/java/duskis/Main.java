@@ -12,6 +12,10 @@ import duskis.gui.GamePanel;
 import duskis.gui.KeyboardController;
 import duskis.sim.TrackingBot;
 
+import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
+import java.awt.Insets;
+import java.awt.Rectangle;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,12 +63,38 @@ public class Main {
             }
             frame.add(panel);
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setResizable(false);
-            frame.pack();
-            frame.setLocationRelativeTo(null);
+            if (panel instanceof AiViewerPanel viewer) {
+                fitToScreen(frame, viewer);
+            } else {
+                frame.setResizable(false);
+                frame.pack();
+                frame.setLocationRelativeTo(null);
+            }
             frame.setVisible(true);
             panel.requestFocusInWindow();
         });
+    }
+
+    /**
+     * The viewer is wider than many screens once display scaling is applied, so open it at a size
+     * that fits the main screen (inside the taskbar), keeping its shape. After that the window is
+     * yours to resize or maximize; the drawing scales to whatever size you choose.
+     */
+    private static void fitToScreen(JFrame frame, AiViewerPanel viewer) {
+        Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        frame.setResizable(true);
+        frame.pack();
+        Insets border = frame.getInsets();
+        double room = Math.min(
+                (screen.width * 0.95 - border.left - border.right) / viewer.designWidth(),
+                (screen.height * 0.95 - border.top - border.bottom) / viewer.designHeight());
+        double scale = Math.min(1, room);
+        viewer.setPreferredSize(new Dimension(
+                (int) (viewer.designWidth() * scale), (int) (viewer.designHeight() * scale)));
+        frame.setMinimumSize(new Dimension(480, 260));
+        frame.pack();
+        frame.setLocation(screen.x + (screen.width - frame.getWidth()) / 2,
+                screen.y + (screen.height - frame.getHeight()) / 2);
     }
 
     /**
