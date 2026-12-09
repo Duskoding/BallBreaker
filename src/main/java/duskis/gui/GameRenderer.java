@@ -24,6 +24,11 @@ final class GameRenderer {
     }
 
     static void drawWorld(Graphics2D g2, BrickBreakerEngine engine) {
+        drawWorld(g2, engine, engine.paddle().x);
+    }
+
+    /** Draw the world with the paddle drawn at {@code paddleX} instead of its real position. */
+    static void drawWorld(Graphics2D g2, BrickBreakerEngine engine, double paddleX) {
         for (Brick b : engine.bricks()) {
             if (!b.alive) {
                 continue;
@@ -32,7 +37,8 @@ final class GameRenderer {
             g2.fill(new RoundRectangle2D.Double(b.x, b.y, b.width, b.height, 6, 6));
         }
 
-        drawPaddle(g2, engine.paddle());
+        Paddle real = engine.paddle();
+        drawPaddle(g2, paddleX == real.x ? real : new Paddle(paddleX, real.y, real.width, real.height));
 
         Ball ball = engine.ball();
         g2.setColor(Color.WHITE);

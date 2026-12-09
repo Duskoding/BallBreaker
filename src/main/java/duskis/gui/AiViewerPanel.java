@@ -41,11 +41,12 @@ import org.neuroph.nnet.comp.neuron.BiasNeuron;
  *
  * <p>Keys: Space pause, N step once (while paused), + / - speed, R new game,
  * A toggle auto-restart, W toggle showing every weight vs. only the active ones,
- * L switch to the next network (e.g. bundled vs. your last training run).
+ * L switch to the next network (e.g. bundled vs. your last training run),
+ * S toggle paddle smoothing (drawing only; see {@link PaddleSmoother}).
  */
 public final class AiViewerPanel extends JPanel {
     private static final int NET_WIDTH = 520;
-    private static final int STATS_HEIGHT = 110;
+    private static final int STATS_HEIGHT = 125;
     private static final double[] SPEEDS = {0.25, 0.5, 1, 2, 4, 8, 16, 64};
     private static final String[] OUTPUT_LABELS = {"LEFT", "RIGHT", "STOP"};
     private static final Color POSITIVE = new Color(0xF39C12);
@@ -70,6 +71,9 @@ public final class AiViewerPanel extends JPanel {
     private String[] inputLabels;
     private InputSet inputSet;
     private int stepsPaddleStill;
+    /** Draws the paddle without the AI's frame-to-frame twitching. The game itself is unaffected. */
+    private final PaddleSmoother paddleSmoother = new PaddleSmoother(12, 0.12);
+    private boolean smoothPaddle = true;
     private final int gameWidth;
     private final int gameHeight;
 
@@ -144,6 +148,7 @@ public final class AiViewerPanel extends JPanel {
                 stepOnce();
             }
         }
+        paddleSmoother.update(engine.paddle().x);
         repaint();
     }
 
@@ -171,6 +176,7 @@ public final class AiViewerPanel extends JPanel {
         framesSinceOver = 0;
         stepBudget = 0;
         stepsPaddleStill = 0;
+        paddleSmoother.reset(engine.paddle().x);
     }
 
     @Override
@@ -187,7 +193,7 @@ public final class AiViewerPanel extends JPanel {
         g2.scale(scale, scale);
 
         Graphics2D game = (Graphics2D) g2.create(0, 0, gameWidth, gameHeight);
-        GameRenderer.drawWorld(game, engine);
+        GameRenderer.drawWorld(game, engine, smoothPaddle ? paddleSmoother.x() : engine.paddle().x);
         drawGameHud(game);
         game.dispose();
 
@@ -262,10 +268,12 @@ public final class AiViewerPanel extends JPanel {
         String avg = gamesFinished == 0 ? "-" : String.valueOf(totalScore / gamesFinished);
         g2.drawString(String.format("Games: %d   Wins: %d   Avg score: %s   Best: %d   Step: %d",
                 gamesFinished, wins, avg, bestScore, engine.stepCount()), x, 62);
-        g2.drawString(String.format("Speed: %sx%s   Auto-restart: %s",
-                fmtSpeed(SPEEDS[speedIndex]), paused ? " (paused)" : "", autoRestart ? "on" : "off"), x, 80);
+        g2.drawString(String.format("Speed: %sx%s   Auto-restart: %s   Smooth paddle: %s",
+                fmtSpeed(SPEEDS[speedIndex]), paused ? " (paused)" : "", autoRestart ? "on" : "off",
+                smoothPaddle ? "on" : "off"), x, 80);
         g2.setColor(DIM);
-        g2.drawString("Space pause · N step · +/- speed · R new game · A auto · W weights · L network", x, 98);
+        g2.drawString("Space pause · N step · +/- speed · R new game · A auto-restart", x, 98);
+        g2.drawString("W weights · L switch network · S smooth paddle", x, 114);
     }
 
     private void drawNetwork(Graphics2D g2) {
@@ -434,6 +442,7 @@ public final class AiViewerPanel extends JPanel {
                 case KeyEvent.VK_R -> newGame();
                 case KeyEvent.VK_A -> autoRestart = !autoRestart;
                 case KeyEvent.VK_W -> showAllWeights = !showAllWeights;
+                case KeyEvent.VK_S -> smoothPaddle = !smoothPaddle;
                 case KeyEvent.VK_L -> {
                     if (choices.size() > 1) {
                         use((choiceIndex + 1) % choices.size());
