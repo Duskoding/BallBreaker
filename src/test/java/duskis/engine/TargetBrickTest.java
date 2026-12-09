@@ -13,7 +13,9 @@ import org.junit.jupiter.api.Test;
 class TargetBrickTest {
     @Test
     void targetIsAlwaysTheLowestBrickInItsColumn() {
-        BrickBreakerEngine engine = new BrickBreakerEngine();
+        GameConfig full = new GameConfig();
+        full.brickChance = 1;
+        BrickBreakerEngine engine = new BrickBreakerEngine(full);
         Set<Integer> columns = new HashSet<>();
         for (long seed = 0; seed < 40; seed++) {
             engine.reset(seed);
@@ -90,5 +92,20 @@ class TargetBrickTest {
         GameConfig config = new GameConfig();
         config.targetBrick = false;
         assertNull(new BrickBreakerEngine(config).target());
+    }
+
+    @Test
+    void targetIsLowestPresentBrickWithRandomLayouts() {
+        BrickBreakerEngine engine = new BrickBreakerEngine();
+        for (long seed = 0; seed < 40; seed++) {
+            engine.reset(seed);
+            Brick t = engine.target();
+            assertNotNull(t);
+            for (Brick b : engine.bricks()) {
+                if (b.alive && b.column == t.column) {
+                    assertTrue(b.row <= t.row, "no brick below the target in its column");
+                }
+            }
+        }
     }
 }

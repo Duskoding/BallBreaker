@@ -29,6 +29,12 @@ public final class GameConfig {
 
     public int brickRows = 6;
     public int brickColumns = 10;
+    /**
+     * Chance (0..1) that each brick in the grid is there at the start of a game. Bricks keep
+     * their grid positions, so some are just missing. 1 gives a full board. At least one brick is
+     * always kept. Drawn from the game's seeded random, so a seed always gives the same layout.
+     */
+    public double brickChance = 0.8;
     public double brickHeight = 22;
     public double brickGap = 4;
     public double brickTopOffset = 60;

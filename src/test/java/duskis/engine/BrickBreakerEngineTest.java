@@ -277,4 +277,63 @@ class BrickBreakerEngineTest {
         assertEquals(0, engine.ball().vx, EPS);
         assertTrue(engine.ball().vy < 0);
     }
+
+    @Test
+    void layoutKeepsAboutEightyPercentOfBricks() {
+        BrickBreakerEngine engine = new BrickBreakerEngine();
+        int grid = engine.config().brickRows * engine.config().brickColumns;
+        long total = 0;
+        Set<Integer> counts = new HashSet<>();
+        for (long seed = 0; seed < 200; seed++) {
+            engine.reset(seed);
+            int n = engine.bricksRemaining();
+            assertTrue(n >= 1 && n <= grid);
+            total += n;
+            counts.add(n);
+        }
+        double share = total / (200.0 * grid);
+        assertTrue(share > 0.75 && share < 0.85, "share kept: " + share);
+        assertTrue(counts.size() > 5, "layouts should differ");
+    }
+
+    @Test
+    void missingBricksLeaveGapsWithoutMovingOrOverlapping() {
+        GameConfig fullConfig = new GameConfig();
+        fullConfig.brickChance = 1;
+        BrickBreakerEngine full = new BrickBreakerEngine(fullConfig);
+        BrickBreakerEngine random = new BrickBreakerEngine();
+        random.reset(5);
+        Set<String> slots = new HashSet<>();
+        for (Brick b : random.bricks()) {
+            assertTrue(slots.add(b.row + "," + b.column), "one brick per grid slot");
+            Brick same = full.bricks().get(b.row * fullConfig.brickColumns + b.column);
+            assertEquals(same.x, b.x, EPS);
+            assertEquals(same.y, b.y, EPS);
+        }
+        assertTrue(random.bricks().size() < full.bricks().size(), "some bricks missing");
+    }
+
+    @Test
+    void sameSeedSameLayout() {
+        BrickBreakerEngine a = new BrickBreakerEngine();
+        BrickBreakerEngine b = new BrickBreakerEngine();
+        a.reset(77);
+        b.reset(77);
+        assertEquals(a.bricks().size(), b.bricks().size());
+        for (int i = 0; i < a.bricks().size(); i++) {
+            assertEquals(a.bricks().get(i).row, b.bricks().get(i).row);
+            assertEquals(a.bricks().get(i).column, b.bricks().get(i).column);
+        }
+    }
+
+    @Test
+    void neverStartsWithEmptyBoard() {
+        GameConfig config = new GameConfig();
+        config.brickChance = 0;
+        BrickBreakerEngine engine = new BrickBreakerEngine(config);
+        for (long seed = 0; seed < 20; seed++) {
+            engine.reset(seed);
+            assertEquals(1, engine.bricksRemaining());
+        }
+    }
 }

@@ -37,6 +37,7 @@ class TrainingOptionsTest {
         GameConfig centred = new GameConfig();
         centred.randomPaddleStart = false;
         centred.randomServeAngle = false;
+        centred.brickChance = 1;
         Controller runLeft = game -> Action.LEFT;
         Evaluation e = new FitnessEvaluator(new BrickBreakerEngine(centred), rules).play(runLeft, 0);
         assertEquals(1, e.livesLost());
@@ -50,6 +51,7 @@ class TrainingOptionsTest {
         GameConfig centred = new GameConfig();
         centred.randomPaddleStart = false;
         centred.randomServeAngle = false;
+        centred.brickChance = 1;
         TrainingRules rules = new TrainingRules();
         rules.maxPaddleHitsWithoutBrick = 20;
         Evaluation e = new FitnessEvaluator(new BrickBreakerEngine(centred), rules).play(game -> Action.NONE, 0);
@@ -73,6 +75,7 @@ class TrainingOptionsTest {
         GameConfig centred = new GameConfig();
         centred.randomPaddleStart = false;
         centred.randomServeAngle = false;
+        centred.brickChance = 1;
         BrickBreakerEngine game = new BrickBreakerEngine(centred);
         double[] in = new double[InputSet.HITS_AND_COLUMNS.size(centred)];
         InputSet.HITS_AND_COLUMNS.fill(game, in);

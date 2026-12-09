@@ -101,6 +101,7 @@ public final class BrickBreakerEngine {
 
     private void buildBricks() {
         bricks.clear();
+        List<Brick> skipped = new ArrayList<>();
         double usable = config.width - 2 * config.brickSideMargin;
         double brickWidth = (usable - (config.brickColumns - 1) * config.brickGap) / config.brickColumns;
         for (int row = 0; row < config.brickRows; row++) {
@@ -109,8 +110,19 @@ public final class BrickBreakerEngine {
             double y = config.brickTopOffset + row * (config.brickHeight + config.brickGap);
             for (int col = 0; col < config.brickColumns; col++) {
                 double x = config.brickSideMargin + col * (brickWidth + config.brickGap);
-                bricks.add(new Brick(x, y, brickWidth, config.brickHeight, row, col, points));
+                Brick brick = new Brick(x, y, brickWidth, config.brickHeight, row, col, points);
+                // With a full board (brickChance 1) no random numbers are drawn, so games
+                // replay exactly as they did before random layouts existed.
+                if (config.brickChance >= 1 || random.nextDouble() < config.brickChance) {
+                    bricks.add(brick);
+                } else {
+                    skipped.add(brick);
+                }
             }
+        }
+        if (bricks.isEmpty() && !skipped.isEmpty()) {
+            // Never start with an empty board.
+            bricks.add(skipped.get(random.nextInt(skipped.size())));
         }
         bricksRemaining = bricks.size();
     }

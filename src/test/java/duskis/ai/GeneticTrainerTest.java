@@ -32,10 +32,11 @@ class GeneticTrainerTest {
     void stopsAfterFivePaddleHitsWithoutBreakingBrick() {
         // Standing still: the ball goes straight up and down the middle, clearing the two columns it
         // overlaps, then only bounces between the paddle and the top wall.
-        Controller standStill = game -> Action.NONE;
+        final Controller standStill = game -> Action.NONE;
         GameConfig centred = new GameConfig();
         centred.randomPaddleStart = false;
         centred.randomServeAngle = false;
+        centred.brickChance = 1;
         Evaluation e = new FitnessEvaluator(new BrickBreakerEngine(centred)).play(standStill, 0);
 
         assertEquals(Evaluation.StopReason.NO_PROGRESS, e.stopReason());
