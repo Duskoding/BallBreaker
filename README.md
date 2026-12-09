@@ -92,7 +92,11 @@ Plays the games back to back with no window and prints wins, scores and speed
 - **Fitness:** bricks hit × 100 + target bricks × 400 more (so a target is worth 5 bricks) +
   paddle hits × 10.
 - **Aiming:** `inputs=TARGET` adds two inputs, the target brick's x and y, so a network can learn
-  to aim at it.
+  to aim at it. With target bricks switched off (`GameConfig.targetBrick = false`), the lowest
+  brick in the column nearest the ball stands in as the target, so the aiming AI still plays well
+  in the original game.
+- **Games without targets in training:** `noTarget=2` plays 2 of every 5 training games with target
+  bricks off, so networks are also scored on the original game.
 - **Carry on from a trained network:** `from=bundled` (or `from=some.nnet`) starts training from
   an existing network instead of random weights. Its weights are copied into the new network and
   any new inputs start with weight 0, so generation 1 begins by playing exactly like it; the rest

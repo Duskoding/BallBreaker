@@ -97,3 +97,36 @@ One caveat on the numbers: `temp-view-aim`'s commit reports 100% wins for `best.
 over 3,000 games. Under the tests here (5-hit stop rule on), it wins 77%, and the other
 session's own 1,000-game check found 75% of boards cleared. The difference is the test
 conditions, not the network.
+
+## Update, 9 December 2026: `best.nnet` without target bricks
+
+*Added by the `temp-view-aim` session.*
+
+The user asked for `best.nnet` to be fixed for games without target bricks (condition A,
+where it scored 3,654 and won 0%).
+
+**The cause:** with no target brick, its two target inputs were 0, 0. That's a value it
+never saw in training, so it played badly.
+
+**The fix:** when there are no target bricks, the lowest brick in the column nearest the
+ball now stands in as the target (`InputSet.nearestReachableBrick`). The network is
+unchanged. Games with target bricks are unaffected.
+
+Original formula (bricks × 100 + paddle hits × 10, 5-hit stop), the same 1,000 games for
+each player (seeds 9,000,000+):
+
+| Player | A. no target bricks | B. target bricks |
+|---|---|---|
+| `best.nnet` before the fix | 3,536, board cleared 1% | 6,331, cleared 75% |
+| **`best.nnet` with the stand-in target** | **5,869, cleared 64%** | **6,331, cleared 75%** |
+| `six-input.nnet` | 6,239, cleared 45% | 6,231, cleared 45% |
+
+Without target bricks it now clears the board more often than `six-input.nnet`. Its
+average is still lower, because a few games go badly (the worst scored 760).
+`six-input.nnet` is still the best player for the original game by average fitness.
+
+**Retraining didn't help.** A new option, `noTarget=2`, plays 2 of every 5 training games
+without target bricks. It ran twice from `best.nnet` (1000 × 40, 5 games each, `life=-1000`):
+once before the stand-in and once after. Both times the winner was generation 1's exact copy
+of `best.nnet`, so the result was byte-identical. None of the 40,000 mutated networks beat
+it. `best.nnet` is therefore unchanged. Only the stand-in target is new.
