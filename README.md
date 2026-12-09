@@ -96,9 +96,14 @@ Plays the games back to back with no window and prints wins, scores and speed
 - **Carry on from a trained network:** `from=bundled` (or `from=some.nnet`) starts training from
   an existing network instead of random weights. Its weights are copied into the new network and
   any new inputs start with weight 0, so generation 1 begins by playing exactly like it; the rest
-  of generation 1 are mutated copies. The bundled aiming AI was trained with
-  `./gradlew train --args="1000 40 5 inputs=TARGET from=bundled"`, starting from the previous
-  bundled network.
+  of generation 1 are mutated copies.
+- **Missed balls:** `life=-1000` takes 1000 points off for each ball missed (a lost life).
+- **The bundled aiming AI** came from two rounds: `./gradlew train --args="1000 40 5 inputs=TARGET from=bundled"`
+  from the network now kept as `before-aiming.nnet`, then the same again with `life=-1000` from that
+  result. Over 3000 games it wins 100% and misses no balls, and 29.9% of the bricks it breaks are
+  targets (about 10% would be chance). In the second round the penalty made no difference: runs with
+  no penalty, `life=-2000` and `paddle=100` gave the identical network, because the winner was
+  already one of generation 1's mutated copies and nothing later beat it.
 - **Random starts:** each network plays several games per generation (default 3)
   and its fitness is the average. Every network in a generation gets the same
   random paddle starts; they change every generation so it can't memorise one game.
