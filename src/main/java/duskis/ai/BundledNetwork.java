@@ -13,15 +13,23 @@ public final class BundledNetwork {
     private BundledNetwork() {
     }
 
+    /** The network from before aim training (6 inputs, no target), kept to compare against. */
+    public static final String BEFORE_AIMING = "/before-aiming.nnet";
+
     /** The bundled network, or empty if the game was built without one. */
     public static Optional<NeuralNetwork<?>> load() {
-        try (InputStream in = BundledNetwork.class.getResourceAsStream(RESOURCE)) {
+        return load(RESOURCE);
+    }
+
+    /** A network bundled under {@code resource} (e.g. {@link #BEFORE_AIMING}), or empty if there isn't one. */
+    public static Optional<NeuralNetwork<?>> load(String resource) {
+        try (InputStream in = BundledNetwork.class.getResourceAsStream(resource)) {
             if (in == null) {
                 return Optional.empty();
             }
             return Optional.of(NeuralNetwork.load(in));
         } catch (IOException e) {
-            throw new UncheckedIOException("could not read " + RESOURCE, e);
+            throw new UncheckedIOException("could not read " + resource, e);
         }
     }
 }

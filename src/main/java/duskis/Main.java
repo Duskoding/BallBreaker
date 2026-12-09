@@ -99,7 +99,8 @@ public class Main {
 
     /**
      * The AI viewer for {@code --view [file]}. With no file it starts with the bundled network
-     * (known to play well); your last training run's best.nnet, if there is one, is a press of L away.
+     * (known to play well); L switches to the network from before aim training, then to your last
+     * training run's best.nnet if there is one.
      */
     private static AiViewerPanel viewer(String[] args, GameConfig config) {
         List<AiViewerPanel.Choice> choices = new ArrayList<>();
@@ -108,6 +109,8 @@ public class Main {
         } else {
             BundledNetwork.load().ifPresent(n ->
                     choices.add(new AiViewerPanel.Choice("bundled (src/main/resources/best.nnet)", n)));
+            BundledNetwork.load(BundledNetwork.BEFORE_AIMING).ifPresent(n ->
+                    choices.add(new AiViewerPanel.Choice("before aim training", n)));
             File trained = new File("best.nnet");
             if (trained.isFile()) {
                 try {
