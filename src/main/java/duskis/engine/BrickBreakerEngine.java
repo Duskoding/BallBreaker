@@ -276,6 +276,17 @@ public final class BrickBreakerEngine {
         return ball;
     }
 
+    /**
+     * Remove a brick without the ball hitting it (no points), e.g. to set up a practice layout.
+     * Does nothing if it is already gone.
+     */
+    public void removeBrick(Brick brick) {
+        if (brick.alive && bricks.contains(brick)) {
+            brick.alive = false;
+            bricksRemaining--;
+        }
+    }
+
     public List<Brick> bricks() {
         return Collections.unmodifiableList(bricks);
     }

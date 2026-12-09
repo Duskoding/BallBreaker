@@ -17,6 +17,24 @@ public final class GaConfig {
     public int drillGenerations = 0;
     /** Drills each network does per drill generation. */
     public int drillsPerNetwork = 20;
+    /**
+     * After the catch drill generations, this many generations are scored on aiming drills
+     * ({@link AimDrill}): catch the ball, then hit a brick with the return shot.
+     */
+    public int aimDrillGenerations = 0;
+    /** Aim drills each network does per aim drill generation. */
+    public int aimDrillsPerNetwork = 40;
+    /** Aim drill points for catching the ball. */
+    public int aimCatchPoints = 100;
+    /** Aim drill points, on top of the catch, for hitting a brick with the return shot. */
+    public int aimHitPoints = 300;
+    /**
+     * In game generations, each network also does this many catch drills, so it
+     * can't forget how to catch while learning to aim. 0 means games only.
+     */
+    public int mixedDrillsPerNetwork = 0;
+    /** In mixed generations, fitness = average game fitness + drillWeight x share of drills caught. */
+    public double drillWeight = 3000;
 
     /**
      * Games each network plays per generation; its fitness is the average. Every network in a

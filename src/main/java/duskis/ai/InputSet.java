@@ -14,7 +14,11 @@ public enum InputSet {
     BASIC(false, false),
     /** BASIC plus paddle hits since the last brick was broken (lets it notice it's stuck). */
     HITS_SINCE_BRICK(true, false),
-    /** BASIC plus how many bricks are left in each column (lets it see where bricks are). */
+    /**
+     * BASIC plus, for each column, how much of it has been cleared (0 = full, 1 = empty), so it
+     * can see where bricks are. A full board gives all zeros, so these inputs don't disturb the
+     * network until bricks start disappearing.
+     */
     BRICK_COLUMNS(false, true),
     /** BASIC plus both of the above. */
     HITS_AND_COLUMNS(true, true);
@@ -60,7 +64,7 @@ public enum InputSet {
         }
         if (columns) {
             for (int col = 0; col < c.brickColumns; col++) {
-                out[i++] = game.bricksLeftInColumn(col) / (double) Math.max(1, c.brickRows);
+                out[i++] = 1.0 - game.bricksLeftInColumn(col) / (double) Math.max(1, c.brickRows);
             }
         }
     }
