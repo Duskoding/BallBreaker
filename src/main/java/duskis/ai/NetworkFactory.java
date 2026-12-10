@@ -4,6 +4,7 @@ import duskis.engine.GameConfig;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
 import org.neuroph.core.Connection;
 import org.neuroph.core.Layer;
 import org.neuroph.core.NeuralNetwork;
@@ -52,22 +53,45 @@ public final class NetworkFactory {
      * @return {@code bigger}'s weights, in {@link NeuralNetwork#getWeights()} order
      */
     public static double[] transplant(NeuralNetwork<?> trained, NeuralNetwork<?> bigger) {
+        return transplant(trained, bigger, null, 0);
+    }
+
+    /**
+     * Like {@link #transplant(NeuralNetwork, NeuralNetwork)}, but {@code bigger} may also have more
+     * hidden neurons. Weights into a new hidden neuron are random in [-range, range] (0 if
+     * {@code random} is null), and weights out of it are 0, so the result still plays exactly like
+     * {@code trained}; mutating its outgoing weights then lets evolution use the new neuron.
+     */
+    public static double[] transplant(NeuralNetwork<?> trained, NeuralNetwork<?> bigger, Random random,
+                                      double range) {
         if (trained.getLayersCount() != bigger.getLayersCount()) {
             throw new IllegalArgumentException("networks have different numbers of layers");
         }
+        int last = bigger.getLayersCount() - 1;
+        if (bigger.getLayerAt(last).getNeuronsCount() != trained.getLayerAt(last).getNeuronsCount()) {
+            throw new IllegalArgumentException("networks have different numbers of outputs");
+        }
         List<Double> weights = new ArrayList<>();
-        for (int l = 0; l < bigger.getLayersCount(); l++) {
+        for (int l = 1; l < bigger.getLayersCount(); l++) {
             Neuron[] newLayer = bigger.getLayerAt(l).getNeurons();
             Neuron[] oldLayer = trained.getLayerAt(l).getNeurons();
-            if (l > 0 && newLayer.length != oldLayer.length) {
-                throw new IllegalArgumentException("layer " + l + " has a different size");
+            if (newLayer.length < oldLayer.length) {
+                throw new IllegalArgumentException("layer " + l + " is smaller");
             }
-            for (int n = 0; n < newLayer.length; n++) {
-                for (Connection c : newLayer[n].getInputConnections()) {
+            for (Neuron neuron : newLayer) {
+                Neuron oldNeuron = matchingNeuron(neuron, newLayer, oldLayer);
+                for (Connection c : neuron.getInputConnections()) {
                     Neuron oldFrom = matchingNeuron(c.getFromNeuron(), bigger.getLayerAt(l - 1).getNeurons(),
                             trained.getLayerAt(l - 1).getNeurons());
-                    Connection old = oldFrom == null ? null : oldLayer[n].getConnectionFrom(oldFrom);
-                    weights.add(old == null ? 0.0 : old.getWeight().getValue());
+                    Connection old = oldNeuron == null || oldFrom == null ? null
+                            : oldNeuron.getConnectionFrom(oldFrom);
+                    if (old != null) {
+                        weights.add(old.getWeight().getValue());
+                    } else if (oldNeuron == null && random != null) {
+                        weights.add((random.nextDouble() * 2 - 1) * range);
+                    } else {
+                        weights.add(0.0);
+                    }
                 }
             }
         }

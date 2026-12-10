@@ -111,7 +111,8 @@ public final class GeneticTrainer {
         NeuralNetwork<?> trained = ga.startFrom.equals("bundled")
                 ? BundledNetwork.load().orElseThrow(() -> new IllegalStateException("no bundled network"))
                 : NeuralNetwork.createFromFile(ga.startFrom);
-        return NetworkFactory.transplant(trained, NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game));
+        return NetworkFactory.transplant(trained, NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game),
+                random, ga.initialWeightRange);
     }
 
     /** Re-test every generation's winner on the same fresh games and keep the best. */
