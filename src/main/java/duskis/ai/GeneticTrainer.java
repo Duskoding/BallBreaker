@@ -50,6 +50,11 @@ public final class GeneticTrainer {
 
     /** Run every generation, pick the champion, and return the results. */
     public TrainingResult train(Consumer<GenerationStats> onGeneration) {
+        if (ga.startFrom != null) {
+            // Never shrink a trained network: grow the hidden layer to the starting network's size.
+            int startHidden = loadStart().getLayerAt(1).getNeuronsCount() - 1;
+            ga.hiddenNeurons = Math.max(ga.hiddenNeurons, startHidden);
+        }
         int genes = NetworkFactory.weightCount(ga.hiddenNeurons, ga.inputSet, game);
         int[] extraInputWeights = ga.zeroExtraInputWeights
                 ? NetworkFactory.weightsFromInputs(NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game),
@@ -108,10 +113,14 @@ public final class GeneticTrainer {
     }
 
     /** The weights of {@link GaConfig#startFrom}, moved into a network with this run's inputs. */
-    private double[] startingGenome() {
-        NeuralNetwork<?> trained = ga.startFrom.equals("bundled")
+    private NeuralNetwork<?> loadStart() {
+        return ga.startFrom.equals("bundled")
                 ? BundledNetwork.load().orElseThrow(() -> new IllegalStateException("no bundled network"))
                 : NeuralNetwork.createFromFile(ga.startFrom);
+    }
+
+    private double[] startingGenome() {
+        NeuralNetwork<?> trained = loadStart();
         return NetworkFactory.transplant(trained, NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game),
                 random, ga.initialWeightRange);
     }
