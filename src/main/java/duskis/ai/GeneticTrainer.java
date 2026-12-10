@@ -1,6 +1,7 @@
 package duskis.ai;
 
 import duskis.engine.BrickBreakerEngine;
+import duskis.engine.Controller;
 import duskis.engine.GameConfig;
 
 import java.util.ArrayList;
@@ -269,6 +270,11 @@ public final class GeneticTrainer {
         private final FitnessEvaluator noTargetEvaluator = new FitnessEvaluator(
                 new BrickBreakerEngine(withoutTargets(game)), ga.rules);
 
+        /** The network, or the network with random moves mixed in when actionNoise is on. */
+        private Controller player(long seed) {
+            return ga.actionNoise > 0 ? new NoisyController(controller, ga.actionNoise, seed) : controller;
+        }
+
         Score evaluate(double[] genome, long[] seeds, Stage stage, long[] mixedDrills) {
             network.setWeights(genome);
             List<Evaluation> games = new ArrayList<>(seeds.length);
@@ -277,7 +283,7 @@ public final class GeneticTrainer {
                 Evaluation e = switch (stage) {
                     case CATCH_DRILLS -> drill.evaluate(controller, seed);
                     case AIM_DRILLS -> aimDrill.evaluate(controller, seed, ga.aimCatchPoints, ga.aimHitPoints);
-                    default -> (isNoTargetGame(i) ? noTargetEvaluator : evaluator).play(controller, seed);
+                    default -> (isNoTargetGame(i) ? noTargetEvaluator : evaluator).play(player(seed), seed);
                 };
                 games.add(e);
             }

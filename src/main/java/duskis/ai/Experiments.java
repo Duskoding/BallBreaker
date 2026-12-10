@@ -107,6 +107,7 @@ public final class Experiments {
             case "target" -> ga.rules.pointsPerTargetBrick = Integer.parseInt(value);
             case "streak" -> ga.rules.pointsPerTargetStreak = Integer.parseInt(value);
             case "aim" -> ga.rules.pointsPerAimCloseness = Integer.parseInt(value);
+            case "noise" -> ga.actionNoise = Double.parseDouble(value);
             case "noTarget" -> ga.noTargetGames = Integer.parseInt(value);
             case "drillGens" -> ga.drillGenerations = Integer.parseInt(value);
             case "drills" -> ga.drillsPerNetwork = Integer.parseInt(value);

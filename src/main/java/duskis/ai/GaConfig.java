@@ -53,6 +53,11 @@ public final class GaConfig {
      * generation gets the same random starting positions, and they change each generation.
      */
     public int gamesPerNetwork = 3;
+    /**
+     * Exploration: in training games, each step takes a random move instead of the network's with
+     * this probability (0 = off). Same noise pattern for every network on the same game seed.
+     */
+    public double actionNoise = 0;
     /** At the end, each generation's champion plays this many new games; the best average is saved. */
     public int validationGames = 100;
 
