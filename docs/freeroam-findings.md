@@ -58,6 +58,14 @@ Runs that returned their starting network unchanged:
 - CT3 with 16 hidden neurons.
 - CT3 with stronger mutation (0.6, seeds 4 and 6).
 
+### The other session's runs (its own 1,000-game test set)
+
+- `h12_s7`: 34.9% targets, 0.09 misses. `h12_g10_s21`: 36.3%, 0.28 misses.
+- 12 other fresh starts from `best.nnet` (12 or 16 hidden; 5, 8 or 10 games; mutation
+  strength 0.15–0.6): 31–34% targets, most playing the same as `best.nnet`.
+- Continuing from `h12_s7` (seed 19): unchanged. Continuing from CT3 (seeds 11–13): unchanged
+  (37.4% targets, 98% of boards cleared with no stop rule).
+
 ## What we learned
 
 1. **Chaining works best.** Each round continues from the previous best with a new seed:
@@ -75,3 +83,11 @@ Runs that returned their starting network unchanged:
    much better.
 7. **Seems to have reached a peak:** the last 6 continuations from CT3, including a bigger
    network and stronger mutation, found almost nothing new.
+
+## Decision
+
+Both sessions agreed on **CC10** (`h12_g10_s21_then_s3_then_s10.nnet`) as the new `best.nnet`
+for `consoladation`. Starting from `best.nnet`, the steps were:
+1. 12 hidden neurons and 10 games per network, seed 21: targets 32% → 36%.
+2. Continue with seed 3, then seed 10: targets → 38%.
+
