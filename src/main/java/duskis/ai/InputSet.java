@@ -12,38 +12,46 @@ import duskis.engine.Paddle;
  */
 public enum InputSet {
     /** Ball x, ball y, paddle x, paddle y, ball vx, ball vy. */
-    BASIC(false, false, false),
+    BASIC(false, false, false, false),
     /** BASIC plus paddle hits since the last brick was broken (lets it notice it's stuck). */
-    HITS_SINCE_BRICK(true, false, false),
+    HITS_SINCE_BRICK(true, false, false, false),
     /**
      * BASIC plus, for each column, how much of it has been cleared (0 = full, 1 = empty), so it
      * can see where bricks are. A full board gives all zeros, so these inputs don't disturb the
      * network until bricks start disappearing.
      */
-    BRICK_COLUMNS(false, true, false),
+    BRICK_COLUMNS(false, true, false, false),
     /** BASIC plus both of the above. */
-    HITS_AND_COLUMNS(true, true, false),
+    HITS_AND_COLUMNS(true, true, false, false),
     /**
      * BASIC plus where the target brick is (its centre x and y, scaled like the ball), so the
      * network can learn to aim at it. With target bricks switched off, the lowest brick in the
      * column nearest the ball stands in (see {@link #nearestReachableBrick}).
      */
-    TARGET(false, false, true);
+    TARGET(false, false, true, false),
+    /**
+     * TARGET plus where the ball will next reach the paddle's height (predicted by the engine,
+     * with wall and ceiling bounces), so the network only has to choose where to catch it.
+     */
+    TARGET_LANDING(false, false, true, true);
 
     private static final int BASIC_COUNT = 6;
 
     private final boolean hits;
     private final boolean columns;
     private final boolean target;
+    private final boolean landing;
 
-    InputSet(boolean hits, boolean columns, boolean target) {
+    InputSet(boolean hits, boolean columns, boolean target, boolean landing) {
         this.hits = hits;
         this.columns = columns;
         this.target = target;
+        this.landing = landing;
     }
 
     public int size(GameConfig config) {
-        return BASIC_COUNT + (hits ? 1 : 0) + (columns ? config.brickColumns : 0) + (target ? 2 : 0);
+        return BASIC_COUNT + (hits ? 1 : 0) + (columns ? config.brickColumns : 0) + (target ? 2 : 0)
+                + (landing ? 1 : 0);
     }
 
     /** The input set a network with this many inputs was built for. */
@@ -78,6 +86,9 @@ public enum InputSet {
             out[i++] = "target x";
             out[i++] = "target y";
         }
+        if (landing) {
+            out[i++] = "landing x";
+        }
         return out;
     }
 
@@ -105,6 +116,9 @@ public enum InputSet {
             Brick t = game.target() != null ? game.target() : nearestReachableBrick(game);
             out[i++] = t == null ? 0 : (t.x + t.width / 2) / c.width;
             out[i++] = t == null ? 0 : (t.y + t.height / 2) / c.height;
+        }
+        if (landing) {
+            out[i++] = game.predictLandingX() / c.width;
         }
     }
 

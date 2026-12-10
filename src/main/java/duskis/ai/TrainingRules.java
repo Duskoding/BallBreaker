@@ -16,6 +16,11 @@ public final class TrainingRules {
      * step, the 3rd 2 more, and so on (see {@code BrickBreakerEngine.targetStreakSteps()}).
      */
     public int pointsPerTargetStreak = 200;
+    /**
+     * Aim shaping: points per unit of aim closeness. Each return shot scores 1 if it hits the
+     * target, or less the further from the target it passes (0 at 200 px or more). 0 = off.
+     */
+    public int pointsPerAimCloseness = 0;
     /** Points for each missed ball (use a negative number for a penalty). */
     public int pointsPerLifeLost = 0;
     /** Stop the game after this many paddle hits in a row without breaking a brick. */
@@ -40,6 +45,7 @@ public final class TrainingRules {
         r.pointsPerPaddleHit = pointsPerPaddleHit;
         r.pointsPerTargetBrick = pointsPerTargetBrick;
         r.pointsPerTargetStreak = pointsPerTargetStreak;
+        r.pointsPerAimCloseness = pointsPerAimCloseness;
         r.pointsPerLifeLost = pointsPerLifeLost;
         r.maxPaddleHitsWithoutBrick = maxPaddleHitsWithoutBrick;
         return r;
@@ -48,7 +54,7 @@ public final class TrainingRules {
     @Override
     public String toString() {
         return "brick " + pointsPerBrick + ", target +" + pointsPerTargetBrick
-                + ", streak step +" + pointsPerTargetStreak
+                + ", streak step +" + pointsPerTargetStreak + ", aim closeness +" + pointsPerAimCloseness
                 + ", paddle hit " + pointsPerPaddleHit + ", life lost " + pointsPerLifeLost
                 + ", stop after " + maxPaddleHitsWithoutBrick + " hits without a brick";
     }

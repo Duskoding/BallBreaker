@@ -15,6 +15,9 @@ import java.util.SplittableRandom;
  * {@link Random}, so a game can always be replayed exactly with {@link #reset(long)}.
  */
 public final class BrickBreakerEngine {
+    /** A shot that passes this far (pixels) or more from the target scores 0 closeness. */
+    public static final double AIM_CLOSENESS_RANGE = 200;
+
     private final GameConfig config;
     private final double maxBounceAngle;
     private final Random random;
@@ -31,6 +34,12 @@ public final class BrickBreakerEngine {
     private int targetsHit;
     private int targetStreak;
     private int targetStreakSteps;
+    /** Aim tracking: true while a return shot is in flight (from a paddle hit until it ends). */
+    private boolean shotInFlight;
+    private double shotClosest;
+    private double aimCloseness;
+    private int shotsTaken;
+    private int shotsOnTarget;
     private GameStatus status;
 
     public BrickBreakerEngine() {
@@ -56,6 +65,10 @@ public final class BrickBreakerEngine {
         targetsHit = 0;
         targetStreak = 0;
         targetStreakSteps = 0;
+        shotInFlight = false;
+        aimCloseness = 0;
+        shotsTaken = 0;
+        shotsOnTarget = 0;
         serveBall();
         chooseTarget();
     }
@@ -186,6 +199,7 @@ public final class BrickBreakerEngine {
             collideWithWalls();
 
             Brick hit = collideWithBricks();
+            trackShot(hit);
             if (hit != null) {
                 broken++;
                 paddleHitsSinceBrick = 0;
@@ -206,9 +220,13 @@ public final class BrickBreakerEngine {
             if (collideWithPaddle()) {
                 paddleHit = true;
                 paddleHitsSinceBrick++;
+                endShot(false);
+                shotInFlight = target != null;
+                shotClosest = Double.MAX_VALUE;
             }
 
             if (ball.y - ball.radius > config.height) {
+                endShot(false);
                 return loseLife(broken, points, paddleHit);
             }
             if (hit != null && bricksRemaining == 0) {
@@ -220,6 +238,83 @@ public final class BrickBreakerEngine {
 
         score += points;
         return new StepResult(broken, points, paddleHit, false, false, status);
+    }
+
+    /**
+     * Follow the current return shot: how close the ball gets to the target. A shot ends when it
+     * breaks a brick (on target or not), when the ball comes back to the paddle, or when it's lost.
+     * Called before the target changes, so a hit is measured against the brick it was aimed at.
+     */
+    private void trackShot(Brick hit) {
+        if (!shotInFlight) {
+            return;
+        }
+        if (target != null) {
+            double dx = ball.x - (target.x + target.width / 2);
+            double dy = ball.y - (target.y + target.height / 2);
+            shotClosest = Math.min(shotClosest, Math.hypot(dx, dy));
+        }
+        if (hit != null) {
+            endShot(hit == target);
+        }
+    }
+
+    private void endShot(boolean onTarget) {
+        if (!shotInFlight) {
+            return;
+        }
+        shotInFlight = false;
+        shotsTaken++;
+        if (onTarget) {
+            shotsOnTarget++;
+            aimCloseness += 1;
+        } else {
+            aimCloseness += Math.max(0, 1 - shotClosest / AIM_CLOSENESS_RANGE);
+        }
+    }
+
+    /**
+     * Where the ball will next reach the paddle's height (x, in pixels), following its path with
+     * bounces off the side walls and the ceiling. Bricks are ignored, so it's exact when nothing
+     * is in the way. Used as an input so a network doesn't have to work this out itself.
+     */
+    public double predictLandingX() {
+        double r = ball.radius;
+        double landingY = paddle.y - r;
+        double distanceDown;
+        if (ball.vy > 0) {
+            distanceDown = Math.max(0, landingY - ball.y);
+        } else {
+            // Up to the ceiling, then all the way down.
+            distanceDown = Math.max(0, ball.y - r) + (landingY - r);
+        }
+        double time = ball.vy == 0 ? 0 : distanceDown / Math.abs(ball.vy);
+        double x = ball.x + ball.vx * time;
+        // Fold the straight-line x back into the court, reflecting off the side walls.
+        double span = config.width - 2 * r;
+        double t = (x - r) % (2 * span);
+        if (t < 0) {
+            t += 2 * span;
+        }
+        return r + (t <= span ? t : 2 * span - t);
+    }
+
+    /**
+     * Total aim score so far this game: for every return shot, 1 if it hit the target, otherwise
+     * 1 - (closest distance to the target / {@link #AIM_CLOSENESS_RANGE}), floored at 0.
+     */
+    public double aimCloseness() {
+        return aimCloseness;
+    }
+
+    /** Return shots finished so far this game (only counted while there is a target). */
+    public int shotsTaken() {
+        return shotsTaken;
+    }
+
+    /** Return shots that hit the target so far this game. */
+    public int shotsOnTarget() {
+        return shotsOnTarget;
     }
 
     private void collideWithWalls() {
