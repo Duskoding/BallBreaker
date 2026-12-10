@@ -64,9 +64,11 @@ class TransplantTest {
         ga.threads = 2;
         ga.inputSet = InputSet.TARGET;
         ga.startFrom = "bundled";
-        // The bundled network is now the aiming one (8 inputs); continuing from it must work too.
+        // The bundled network is the aiming one (8 inputs, 12 hidden); continuing from it must work
+        // too, and training grows to its hidden layer size even though GaConfig defaults to 8.
         TrainingResult result = new GeneticTrainer(ga, config).train(stats -> { });
-        assertEquals(NetworkFactory.weightCount(8, InputSet.TARGET, config), result.champion().length);
+        assertEquals(12, ga.hiddenNeurons);
+        assertEquals(NetworkFactory.weightCount(12, InputSet.TARGET, config), result.champion().length);
     }
 
     @Test

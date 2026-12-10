@@ -163,3 +163,49 @@ before only because boards now average about 48 bricks instead of 60.
   7.5 to 8.2, and targets from 30% to 32% of bricks.
 - **Cost:** it misses slightly more often (0.4 balls per game, against almost 0 before),
   but it still wins more.
+
+## Update, 10 December 2026: freeroam experiments, a better aiming AI
+
+Both sessions spent about an hour on the `freeroam` branch trying ways to improve aiming.
+Full details are in [`freeroam-findings.md`](freeroam-findings.md).
+
+- **Tried:**
+  - a landing-point input
+  - a near-miss reward
+  - target-focused scoring
+  - random moves during training
+  - training from scratch
+  - many seeds
+  - 12 and 16 hidden neurons
+  - 10 games per network
+  - chaining runs, each continuing from the previous best
+- **What worked:** 12 hidden neurons with 10 games per network (the other session), then
+  chaining continuations with new seeds (this session).
+- **What didn't:**
+  - The landing input never got used once the network was strong.
+  - Scoring changes made no difference starting from a strong network.
+  - Random moves didn't improve aiming, though at 10% they cut misses to 0.08 per game.
+  - Training from scratch with the extra inputs failed.
+- **New `best.nnet` (12 hidden neurons):** on the same 500 random-layout games:
+
+| | Previous `best.nnet` | **New `best.nnet`** |
+|---|---|---|
+| Wins, target bricks (B) | 87% | **93%** |
+| Wins, no target bricks (A) | 81% | **83%** |
+| Targets (share of bricks) | 32.0% | **38.4%** |
+| Return shots that hit the target | 33.3% | **41.4%** |
+| Streak steps per game | 7.95 | **12.18** |
+| Misses per game | 0.42 | **0.35** |
+| Fitness, original formula (A / B) | 5,104 / 5,145 | 4,990 / 5,171 |
+
+The new network aims much better and wins more. Its average fitness without target bricks
+is slightly lower (4,990 against 5,104): it goes after targets instead of the nearest
+bricks. The previous network is kept as `src/main/resources/experiments/previous-best.nnet`.
+
+**Code added to `consoladation`:**
+- The landing input (`InputSet.TARGET_LANDING`).
+- Aim tracking (`shotsTaken`, `shotsOnTarget`, `aimCloseness`), with the `aim=N` reward.
+- Random moves during training (`noise=p`).
+- The other session's transplant into a wider hidden layer.
+- Training from a bigger network keeps its hidden layer size.
+- The experiment networks, in `src/main/resources/experiments/`.

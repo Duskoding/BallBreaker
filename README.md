@@ -122,6 +122,13 @@ Plays the games back to back with no window and prints wins, scores and speed
   with them (boards cleared 81% and 83%). In full games 32% of its bricks are targets, at about 0.4
   missed balls per game. The same run with seed 42 (and with seed 11 and stronger mutation) never beat
   the previous network.
+- **The current bundled AI (12 hidden neurons)** came from the `freeroam` experiments, continuing from
+  that network: first `hidden=12 games=10 seed=21`, then `seed=3`, then `seed=10` (each
+  `./gradlew train --args="1000 20 10 inputs=TARGET from=<previous> life=-1000 noTarget=2 seed=N"`).
+  On 500 random-layout games it wins 93% with target bricks (was 87%), 38% of its bricks are targets
+  (was 32%), 41% of its return shots hit the target (was 33%), and it averages 12.2 streak steps per
+  game (was 8.0). The previous network is kept as `experiments/previous-best.nnet`. Details:
+  `docs/freeroam-findings.md`.
 - **Random starts:** each network plays several games per generation (default 3)
   and its fitness is the average. Every network in a generation gets the same
   random paddle starts; they change every generation so it can't memorise one game.
