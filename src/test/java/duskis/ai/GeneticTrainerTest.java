@@ -30,17 +30,18 @@ class GeneticTrainerTest {
 
     @Test
     void stopsAfterFivePaddleHitsWithoutBreakingBrick() {
-        // Standing still: the ball goes straight up and down the middle, clearing the two columns it
-        // overlaps, then only bounces between the paddle and the top wall.
+        // Standing still: the ball goes straight up and down the middle column (9 columns, so the
+        // middle is a brick, not a seam), clearing it, then only bounces between paddle and top wall.
         final Controller standStill = game -> Action.NONE;
         GameConfig centred = new GameConfig();
         centred.randomPaddleStart = false;
         centred.randomServeAngle = false;
         centred.brickChance = 1;
+        centred.brickColumns = 9;
         Evaluation e = new FitnessEvaluator(new BrickBreakerEngine(centred)).play(standStill, 0);
 
         assertEquals(Evaluation.StopReason.NO_PROGRESS, e.stopReason());
-        assertEquals(12, e.bricksHit(), "the two middle columns");
+        assertEquals(centred.brickRows, e.bricksHit(), "the middle column");
         assertTrue(e.paddleHits() >= new TrainingRules().maxPaddleHitsWithoutBrick);
         assertEquals(Evaluation.fitness(e.bricksHit(), e.paddleHits()), e.fitness());
     }

@@ -18,6 +18,11 @@ it based only on where it hits: straight up at the centre, 60° from vertical at
 either edge but angled back across (hit the right edge and it goes up-left),
 linear in between (e.g. halfway to the edge = 30°). Tune it with `GameConfig.maxBounceAngleDegrees`.
 
+**Bounces:** the ball bounces off a brick at the exact point it touches, so clipping a corner
+sends it off at an angle. After any wall or brick bounce it travels at least 12° from horizontal
+(`GameConfig.minVerticalAngleDegrees`), so it can't get stuck going almost sideways. The paddle
+moves in the same small steps as the ball, so it can't jump sideways onto a ball it has missed.
+
 **Target brick:** one brick at a time is the target, marked with a pulsing outline, a crosshair
 and "x5". It's always the lowest brick left in some column, so the ball can reach it. Breaking it
 scores 5 times its normal points, then a new target is picked. `GameConfig.targetBrick` switches

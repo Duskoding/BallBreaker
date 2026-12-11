@@ -163,8 +163,10 @@ public final class BrickBreakerEngine {
         }
         stepCount++;
 
+        double startX = paddle.x;
         movePaddle(action);
-        return moveBall();
+        double endX = paddle.x;
+        return moveBall(startX, endX);
     }
 
     private void movePaddle(Action action) {
@@ -181,9 +183,10 @@ public final class BrickBreakerEngine {
 
     /**
      * Move the ball in small sub-steps so it can never tunnel through a brick or the paddle,
-     * even at high speed.
+     * even at high speed. The paddle moves from {@code startX} to {@code endX} in the same
+     * sub-steps, so it can't jump sideways onto a ball it would otherwise have missed.
      */
-    private StepResult moveBall() {
+    private StepResult moveBall(double startX, double endX) {
         double distance = ball.speed() * config.dt;
         int subSteps = Math.max(1, (int) Math.ceil(distance / (ball.radius * 0.5)));
         double subDt = config.dt / subSteps;
@@ -193,6 +196,7 @@ public final class BrickBreakerEngine {
         boolean paddleHit = false;
 
         for (int i = 0; i < subSteps; i++) {
+            paddle.x = startX + (endX - startX) * (i + 1) / subSteps;
             ball.x += ball.vx * subDt;
             ball.y += ball.vy * subDt;
 
@@ -226,10 +230,12 @@ public final class BrickBreakerEngine {
             }
 
             if (ball.y - ball.radius > config.height) {
+                paddle.x = endX;
                 endShot(false);
                 return loseLife(broken, points, paddleHit);
             }
             if (hit != null && bricksRemaining == 0) {
+                paddle.x = endX;
                 status = GameStatus.WON;
                 score += points;
                 return new StepResult(broken, points, paddleHit, false, true, status);
@@ -319,25 +325,51 @@ public final class BrickBreakerEngine {
 
     private void collideWithWalls() {
         double r = ball.radius;
+        boolean bounced = false;
         if (ball.x - r < 0) {
             ball.x = r;
             ball.vx = Math.abs(ball.vx);
+            bounced = true;
         } else if (ball.x + r > config.width) {
             ball.x = config.width - r;
             ball.vx = -Math.abs(ball.vx);
+            bounced = true;
         }
         if (ball.y - r < 0) {
+            bounced = true;
             ball.y = r;
             ball.vy = Math.abs(ball.vy);
         }
+        if (bounced) {
+            keepSteepEnough();
+        }
     }
 
-    /** Break at most one brick per sub-step: the one the ball overlaps most deeply. */
+    /**
+     * Stop the ball travelling almost sideways, where it could bounce from wall to wall for a
+     * very long time: its angle from horizontal is kept at least
+     * {@link GameConfig#minVerticalAngleDegrees}. The speed doesn't change.
+     */
+    private void keepSteepEnough() {
+        double speed = ball.speed();
+        double minVy = speed * Math.sin(Math.toRadians(config.minVerticalAngleDegrees));
+        if (speed == 0 || Math.abs(ball.vy) >= minVy) {
+            return;
+        }
+        ball.vy = ball.vy < 0 ? -minVy : minVy;
+        ball.vx = Math.copySign(Math.sqrt(speed * speed - minVy * minVy), ball.vx);
+    }
+
+    /**
+     * Break at most one brick per sub-step: the one whose surface is closest to the ball's centre.
+     * The ball bounces off the brick's surface at the point it touches (a corner counts as a
+     * rounded surface), and is pushed back out so it can't touch the same spot twice.
+     */
     private Brick collideWithBricks() {
         Brick best = null;
-        double bestOverlapX = 0;
-        double bestOverlapY = 0;
-        double bestDepth = 0;
+        double bestDx = 0;
+        double bestDy = 0;
+        double bestDistSq = Double.MAX_VALUE;
         double r = ball.radius;
 
         for (Brick b : bricks) {
@@ -348,19 +380,14 @@ public final class BrickBreakerEngine {
             double closestY = Math.max(b.y, Math.min(ball.y, b.y + b.height));
             double dx = ball.x - closestX;
             double dy = ball.y - closestY;
-            if (dx * dx + dy * dy >= r * r) {
+            double distSq = dx * dx + dy * dy;
+            if (distSq >= r * r || distSq >= bestDistSq) {
                 continue;
             }
-            // How far the ball's bounding box pushes into the brick on each axis.
-            double overlapX = Math.min(ball.x + r - b.x, b.x + b.width - (ball.x - r));
-            double overlapY = Math.min(ball.y + r - b.y, b.y + b.height - (ball.y - r));
-            double depth = Math.min(overlapX, overlapY);
-            if (best == null || depth > bestDepth) {
-                best = b;
-                bestOverlapX = overlapX;
-                bestOverlapY = overlapY;
-                bestDepth = depth;
-            }
+            best = b;
+            bestDx = dx;
+            bestDy = dy;
+            bestDistSq = distSq;
         }
 
         if (best == null) {
@@ -370,14 +397,30 @@ public final class BrickBreakerEngine {
         best.alive = false;
         bricksRemaining--;
 
-        // Bounce off whichever face the ball penetrated least: that's the face it came through.
-        double brickCenterX = best.x + best.width / 2;
-        double brickCenterY = best.y + best.height / 2;
-        if (bestOverlapX < bestOverlapY) {
-            ball.vx = ball.x < brickCenterX ? -Math.abs(ball.vx) : Math.abs(ball.vx);
+        double dist = Math.sqrt(bestDistSq);
+        if (dist > 1e-9) {
+            // Normal of the surface at the contact point, pointing out of the brick.
+            double nx = bestDx / dist;
+            double ny = bestDy / dist;
+            ball.x += nx * (r - dist);
+            ball.y += ny * (r - dist);
+            double along = ball.vx * nx + ball.vy * ny;
+            if (along < 0) {
+                ball.vx -= 2 * along * nx;
+                ball.vy -= 2 * along * ny;
+            }
         } else {
-            ball.vy = ball.y < brickCenterY ? -Math.abs(ball.vy) : Math.abs(ball.vy);
+            // The centre is inside the brick (only possible if it was placed there): bounce off
+            // whichever face the ball penetrated least.
+            double overlapX = Math.min(ball.x + r - best.x, best.x + best.width - (ball.x - r));
+            double overlapY = Math.min(ball.y + r - best.y, best.y + best.height - (ball.y - r));
+            if (overlapX < overlapY) {
+                ball.vx = -ball.vx;
+            } else {
+                ball.vy = -ball.vy;
+            }
         }
+        keepSteepEnough();
         return best;
     }
 

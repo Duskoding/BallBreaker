@@ -52,6 +52,7 @@ class TrainingOptionsTest {
         centred.randomPaddleStart = false;
         centred.randomServeAngle = false;
         centred.brickChance = 1;
+        centred.brickColumns = 9;
         TrainingRules rules = new TrainingRules();
         rules.maxPaddleHitsWithoutBrick = 20;
         Evaluation e = new FitnessEvaluator(new BrickBreakerEngine(centred), rules).play(game -> Action.NONE, 0);
@@ -84,15 +85,20 @@ class TrainingOptionsTest {
             assertEquals(0.0, in[7 + col], 1e-9, "every column full, nothing cleared");
         }
 
-        // Stand still until the ball has hit the paddle a few times with no brick left above it.
-        while (game.paddleHitsSinceBrick() < 3) {
-            game.step(Action.NONE);
+        // Follow the ball until it has hit the paddle a few times with no brick broken since.
+        for (int i = 0; i < 200_000 && game.paddleHitsSinceBrick() < 3 && !game.isOver(); i++) {
+            double gap = game.ball().x - game.paddle().x;
+            game.step(gap < -2 ? Action.LEFT : gap > 2 ? Action.RIGHT : Action.NONE);
         }
         InputSet.HITS_AND_COLUMNS.fill(game, in);
-        assertEquals(0.3, in[6], 1e-9);
-        assertEquals(1.0, in[7 + 4], 1e-9, "middle-left column cleared");
-        assertEquals(1.0, in[7 + 5], 1e-9, "middle-right column cleared");
-        assertEquals(0.0, in[7], 1e-9, "edge column untouched");
+        assertEquals(Math.min(game.paddleHitsSinceBrick(), 10) / 10.0, in[6], 1e-9);
+        boolean somethingCleared = false;
+        for (int col = 0; col < centred.brickColumns; col++) {
+            double cleared = 1.0 - game.bricksLeftInColumn(col) / (double) centred.brickRows;
+            assertEquals(cleared, in[7 + col], 1e-9, "column " + col);
+            somethingCleared |= cleared > 0;
+        }
+        assertTrue(somethingCleared, "the ball broke some bricks");
     }
 
     @Test

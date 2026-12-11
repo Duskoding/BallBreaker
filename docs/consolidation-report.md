@@ -209,3 +209,31 @@ bricks. The previous network is kept as `src/main/resources/experiments/previous
 - The other session's transplant into a wider hidden layer.
 - Training from a bigger network keeps its hidden layer size.
 - The experiment networks, in `src/main/resources/experiments/`.
+
+## Update, 11 December 2026: bounce physics from pull request 5
+
+Pull request 5 (someone else's AI, written against `main`) suggested several physics fixes. Three
+were taken, keeping the concave paddle and the automatic random serve:
+
+- Brick bounces use the circle-to-rectangle contact point. Before, a ball moving straight up that
+  clipped a brick's corner broke the brick without bouncing.
+- The paddle moves in the same sub-steps as the ball, so it can't jump sideways onto a ball that
+  is already level with its top face.
+- After a wall or brick bounce the ball travels at least 12° from horizontal.
+
+Each has a test in `BouncePhysicsTest` that fails on the old engine. Three tests that relied on the
+ball going straight up the seam between the two middle columns now use 9 columns (the middle is a
+brick, not a seam) or follow the ball.
+
+best.nnet under the new physics (1000 games; original formula is bricks x 100 + paddle hits x 10):
+
+| | Old physics | New physics |
+|---|---|---|
+| Original formula, no targets | 5008 (cleared 85%) | 5119 (cleared 92%) |
+| Original formula, with targets | 5125 (cleared 92%) | 5111 (cleared 92%) |
+| Targets share of bricks | 37.4% | 37.7% |
+| Misses per game | 0.35 | 0.50 |
+| Wins | 99% | 97% |
+
+Two retrains from best.nnet under the new physics (seeds 5 and 17, 1000 x 20 generations,
+10 games each) returned best.nnet unchanged, so it stays.

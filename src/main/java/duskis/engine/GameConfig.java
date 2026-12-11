@@ -27,6 +27,12 @@ public final class GameConfig {
      */
     public double maxBounceAngleDegrees = 60;
 
+    /**
+     * After bouncing off a wall or brick, the ball always travels at least this many degrees
+     * from horizontal, so it can't get stuck bouncing almost sideways between the walls.
+     */
+    public double minVerticalAngleDegrees = 12;
+
     public int brickRows = 6;
     public int brickColumns = 10;
     /**
