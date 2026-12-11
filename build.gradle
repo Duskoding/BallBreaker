@@ -57,6 +57,16 @@ tasks.register('train', JavaExec) {
     systemProperty 'java.awt.headless', 'true'
 }
 
+// Teach a network to aim by copying a hand-written aimer:
+//   ./gradlew imitate --args="rounds=10 hidden=24 out=imitated.nnet"
+tasks.register('imitate', JavaExec) {
+    group = 'application'
+    description = 'Trains a network to copy the hand-written aimer (AimOracle) and saves it.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.ai.ImitationTrainer'
+    systemProperty 'java.awt.headless', 'true'
+}
+
 // Compare training setups: ./gradlew experiments --args="'name key=value ...' ..."
 tasks.register('experiments', JavaExec) {
     group = 'application'

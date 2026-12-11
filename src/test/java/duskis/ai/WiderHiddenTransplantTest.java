@@ -14,7 +14,7 @@ class WiderHiddenTransplantTest {
 
     @Test
     void widerHiddenLayerPlaysExactlyLikeTheOriginal() {
-        NeuralNetwork<?> trained = BundledNetwork.load().orElseThrow();
+        NeuralNetwork<?> trained = BundledNetwork.load(BundledNetwork.BEFORE_AIMING).orElseThrow();
         NeuralNetwork<?> wider = NetworkFactory.create(12, InputSet.TARGET, config);
         double[] weights = NetworkFactory.transplant(trained, wider, new Random(3), 1.0);
         assertEquals(wider.getWeights().length, weights.length);
@@ -36,11 +36,11 @@ class WiderHiddenTransplantTest {
 
     @Test
     void newHiddenNeuronsGetRandomInputWeights() {
-        NeuralNetwork<?> trained = BundledNetwork.load().orElseThrow();
+        NeuralNetwork<?> trained = BundledNetwork.load(BundledNetwork.BEFORE_AIMING).orElseThrow();
         NeuralNetwork<?> wider = NetworkFactory.create(12, InputSet.TARGET, config);
         double[] weights = NetworkFactory.transplant(trained, wider, new Random(3), 1.0);
         long nonZero = java.util.Arrays.stream(weights).filter(w -> w != 0).count();
-        // 8 old hidden neurons x 9 inputs (with bias) + 3 outputs x 9 = 99 old weights; 4 new neurons x 9 more.
-        assertTrue(nonZero > 99, "new hidden neurons should have random input weights");
+        // 8 old hidden neurons x 7 (6 inputs + bias) + 3 outputs x 9 = 83 old weights; new neurons add more.
+        assertTrue(nonZero > 83, "new hidden neurons should have random input weights");
     }
 }

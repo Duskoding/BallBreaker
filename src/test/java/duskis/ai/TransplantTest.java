@@ -13,7 +13,7 @@ class TransplantTest {
 
     @Test
     void bundledNetworkIsTheAimingOne() {
-        assertEquals(InputSet.TARGET.size(config), BundledNetwork.load().orElseThrow().getInputsCount());
+        assertEquals(InputSet.TARGET_LANDING.size(config), BundledNetwork.load().orElseThrow().getInputsCount());
         assertEquals(InputSet.BASIC.size(config),
                 BundledNetwork.load(BundledNetwork.BEFORE_AIMING).orElseThrow().getInputsCount());
     }
@@ -64,11 +64,13 @@ class TransplantTest {
         ga.threads = 2;
         ga.inputSet = InputSet.TARGET;
         ga.startFrom = "bundled";
-        // The bundled network is the aiming one (8 inputs, 12 hidden); continuing from it must work
-        // too, and training grows to its hidden layer size even though GaConfig defaults to 8.
+        // The bundled network is the imitation-trained one (9 inputs, 24 hidden); continuing from it
+        // must work too. Training takes its hidden layer size and its inputs, even though GaConfig
+        // defaults to 8 hidden and this run asked for TARGET's 8 inputs.
         TrainingResult result = new GeneticTrainer(ga, config).train(stats -> { });
-        assertEquals(12, ga.hiddenNeurons);
-        assertEquals(NetworkFactory.weightCount(12, InputSet.TARGET, config), result.champion().length);
+        assertEquals(24, ga.hiddenNeurons);
+        assertEquals(InputSet.TARGET_LANDING, ga.inputSet);
+        assertEquals(NetworkFactory.weightCount(24, InputSet.TARGET_LANDING, config), result.champion().length);
     }
 
     @Test

@@ -90,6 +90,44 @@ Plays the games back to back with no window and prints wins, scores and speed
 ./gradlew test
 ```
 
+#### Train the AI to aim (imitation)
+
+```
+./gradlew imitate                                        # the bundled AI's settings
+./gradlew imitate --args="rounds=10 hidden=24 seed=2 out=imitated.nnet"
+./gradlew run --args="--ai imitated.nnet"
+```
+
+The bundled AI (`src/main/resources/best.nnet`, 9 inputs = `TARGET_LANDING`, 24 hidden neurons)
+learned to aim by copying `AimOracle`, a hand-written player. The oracle works out where the ball
+will reach the paddle (`predictLandingX`), then where on the concave paddle it must land to send the
+ball at the target, straight or off a side wall, and moves there. It hits the target with 73% of its
+return shots. Evolution alone got the networks to 42%: the computation is too hard to find by
+random mutation from a network that already plays well.
+
+How the network learns (`ImitationTrainer`, the DAgger method):
+- Round 0: the oracle plays 150 games; the network learns its moves by backpropagation
+  (`Backprop`, plain stochastic gradient descent on the Neuroph network's weights).
+- Rounds 1-10: the network plays (with 10% oracle moves so games go on), the oracle labels every
+  position it reaches, and the network learns from everything collected so far. So it also learns
+  to recover from its own mistakes.
+- The learning rate shrinks to 0.8x each round, and the round that scores best on 300 test games is
+  kept. Without the shrinking, results jumped around between rounds.
+
+Results on 1000 fresh games, three training seeds (best.nnet is seed 2):
+
+| | Previous AI (GA, 12 hidden) | Imitation, seeds 1 / 2 / 3 | Hand-written aimer |
+|---|---|---|---|
+| Score | 4,637 | 9,342 / 9,417 / 9,113 | 9,637 |
+| Targets, share of bricks | 37% | 63% / 64% / 63% | 63% |
+| Wins | 97% | 100% / 100% / 99% | 100% |
+| Missed balls per game | 0.52 | 0.08 / 0.02 / 0.05 | 0 |
+| Original formula, no targets (cleared) | 5,119 (92%) | 5,227 / 5,233 / 5,231 (99-100%) | |
+
+Without the landing input, imitation stalls at about 38% of shots on target: the network needs
+to be told where the ball will come down. `./gradlew train ... from=bundled` still works on the new
+network; training takes its hidden layer size and inputs.
+
 #### Train the AI (genetic algorithm)
 
 ```
@@ -132,8 +170,8 @@ Plays the games back to back with no window and prints wins, scores and speed
   `./gradlew train --args="1000 20 10 inputs=TARGET from=<previous> life=-1000 noTarget=2 seed=N"`).
   On 500 random-layout games it wins 93% with target bricks (was 87%), 38% of its bricks are targets
   (was 32%), 41% of its return shots hit the target (was 33%), and it averages 12.2 streak steps per
-  game (was 8.0). The previous network is kept as `experiments/previous-best.nnet`. Details:
-  `docs/freeroam-findings.md`.
+  game (was 8.0). It is now kept as `experiments/ga-cc10.nnet` (the one before it as
+  `experiments/previous-best.nnet`). Details: `docs/freeroam-findings.md`.
 - **Random starts:** each network plays several games per generation (default 3)
   and its fitness is the average. Every network in a generation gets the same
   random paddle starts; they change every generation so it can't memorise one game.

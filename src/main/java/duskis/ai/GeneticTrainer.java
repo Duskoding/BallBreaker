@@ -52,8 +52,13 @@ public final class GeneticTrainer {
     public TrainingResult train(Consumer<GenerationStats> onGeneration) {
         if (ga.startFrom != null) {
             // Never shrink a trained network: grow the hidden layer to the starting network's size.
-            int startHidden = loadStart().getLayerAt(1).getNeuronsCount() - 1;
+            NeuralNetwork<?> startNetwork = loadStart();
+            int startHidden = startNetwork.getLayerAt(1).getNeuronsCount() - 1;
             ga.hiddenNeurons = Math.max(ga.hiddenNeurons, startHidden);
+            // Nor drop its inputs: if it sees more than this run's input set, use its input set.
+            if (startNetwork.getInputsCount() > ga.inputSet.size(game)) {
+                ga.inputSet = InputSet.forInputCount(startNetwork.getInputsCount(), game);
+            }
         }
         int genes = NetworkFactory.weightCount(ga.hiddenNeurons, ga.inputSet, game);
         int[] extraInputWeights = ga.zeroExtraInputWeights

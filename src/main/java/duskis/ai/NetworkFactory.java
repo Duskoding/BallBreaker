@@ -71,6 +71,9 @@ public final class NetworkFactory {
         if (bigger.getLayerAt(last).getNeuronsCount() != trained.getLayerAt(last).getNeuronsCount()) {
             throw new IllegalArgumentException("networks have different numbers of outputs");
         }
+        if (bigger.getInputsCount() < trained.getInputsCount()) {
+            throw new IllegalArgumentException("the new network has fewer inputs");
+        }
         List<Double> weights = new ArrayList<>();
         for (int l = 1; l < bigger.getLayersCount(); l++) {
             Neuron[] newLayer = bigger.getLayerAt(l).getNeurons();

@@ -237,3 +237,14 @@ best.nnet under the new physics (1000 games; original formula is bricks x 100 + 
 
 Two retrains from best.nnet under the new physics (seeds 5 and 17, 1000 x 20 generations,
 10 games each) returned best.nnet unchanged, so it stays.
+
+## Update, 11 December 2026: aiming by imitation
+
+A hand-written aimer (`AimOracle`) showed how far aiming can go: 73% of return shots on target,
+against 42% for the evolved network. The genetic algorithm had stalled, so networks now learn to
+aim by copying the oracle (`ImitationTrainer`, DAgger with a shrinking learning rate, then keep the
+best round). With the landing input and 24 hidden neurons, three seeds all reach the oracle's level
+(1000 fresh games: score 9,113-9,417, 63-64% of bricks are targets, 99-100% wins, 0.02-0.08 missed
+balls per game, against 4,637 / 37% / 97% / 0.52 before). Seed 2 is the new best.nnet; the
+previous one is `experiments/ga-cc10.nnet`. Training from a network now also keeps its inputs, and
+copying weights refuses to drop inputs. Full table in the README.
