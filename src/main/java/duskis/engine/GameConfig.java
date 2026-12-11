@@ -15,17 +15,25 @@ public final class GameConfig {
     public double paddleHeight = 14;
     /** Distance from the bottom of the screen to the bottom of the paddle. */
     public double paddleBottomMargin = 30;
-    public double paddleSpeed = 520;
+    public double paddleSpeed = 620;
 
     public double ballRadius = 7;
-    public double ballSpeed = 420;
+    public double ballSpeed = 460;
+    public double maxBallSpeed = 680;
+    public double speedGainPerBrick = 4;
+
+    /** Launch angle (degrees from straight up) when serving the ball. */
+    public double serveAngleDegrees = 20;
 
     /**
      * Angle (from straight up) the ball leaves the paddle when it hits the very edge.
-     * The paddle behaves as if it is concave: centre = straight up, edge = this angle
-     * back towards the opposite side, linearly in between.
+     * The paddle behaves as if it is convex: centre = straight up, edge = this angle
+     * outward towards the same side, linearly in between.
      */
     public double maxBounceAngleDegrees = 60;
+
+    /** Minimum angle (degrees from horizontal) to prevent near-horizontal infinite bounces. */
+    public double minVerticalAngleDegrees = 12;
 
     public int brickRows = 6;
     public int brickColumns = 10;
