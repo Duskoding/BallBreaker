@@ -4,5 +4,6 @@ package duskis.engine;
 public enum Action {
     NONE,
     LEFT,
-    RIGHT
+    RIGHT,
+    LAUNCH
 }

@@ -1,13 +1,18 @@
 ### Ball Breaker
 
 A brick breaker game built in Java. The game engine is headless and deterministic
-(`duskis.engine`); the Swing window (`duskis.ui`) is just a renderer and
-keyboard input on top of it.
+(`duskis.engine`); the Swing window (`duskis.ui`) is a renderer with keyboard/mouse
+input, particle effects, and synthesized retro audio on top of it.
 
-**Curved paddle:** the paddle is concave (dips in the middle). The ball leaves
-it based only on where it hits: straight up at the centre, 60° from vertical at
-either edge but angled back across (hit the right edge and it goes up-left),
-linear in between (e.g. halfway to the edge = 30°). Tune it with `GameConfig.maxBounceAngleDegrees`.
+**Convex paddle:** the paddle is arched (convex). The ball leaves it based on where
+it hits: straight up at the centre, 60° from vertical outward at either edge (hit the
+right edge and it goes up-right), linear in between. Tune it with
+`GameConfig.maxBounceAngleDegrees`.
+
+**Ball physics & pacing:** circle-vs-rectangle contact normals deflect cleanly off
+brick faces and corners, ball speed ramps up as bricks break (capped at
+`GameConfig.maxBallSpeed`), and consecutive brick breaks build up to a 4× combo
+multiplier.
 
 #### Run
 
@@ -15,7 +20,10 @@ linear in between (e.g. halfway to the edge = 30°). Tune it with `GameConfig.ma
 ./gradlew run
 ```
 
-Controls: ←/→ or A/D to move, R to restart after win/game over.
+Controls:
+- `←`/`→`, `A`/`D`, or mouse to move the paddle
+- `Space`/`↑`/`W` or click to launch the ball
+- `P`/`Esc` to pause, `R` to restart, `M` to mute sound
 
 #### Test
 
