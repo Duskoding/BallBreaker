@@ -22,7 +22,7 @@ import org.neuroph.core.NeuralNetwork;
  *
  * <p>Usage: {@code ./gradlew imitate --args="rounds=10 hidden=24 out=imitated.nnet"}.
  * Keys: inputs (an {@link InputSet}, default TARGET_LANDING_MOTION), hidden, rounds, epochs, games
- * (per round), lr, testGames, seed, out.
+ * (per round), lr, decay, testGames, seed, out.
  */
 public final class ImitationTrainer {
     /** Settings, with the values that worked best. */
@@ -160,6 +160,7 @@ public final class ImitationTrainer {
                 case "epochs" -> s.epochs = Integer.parseInt(kv[1]);
                 case "games" -> s.gamesPerRound = Integer.parseInt(kv[1]);
                 case "lr" -> s.learningRate = Double.parseDouble(kv[1]);
+                case "decay" -> s.learningRateDecay = Double.parseDouble(kv[1]);
                 case "testGames" -> s.testGames = Integer.parseInt(kv[1]);
                 case "seed" -> s.seed = Long.parseLong(kv[1]);
                 case "out" -> s.out = kv[1];
