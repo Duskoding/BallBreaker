@@ -100,6 +100,10 @@ public final class ImitationTrainer {
             if (best) {
                 bestScore = test.score();
                 bestWeights = network.getWeights();
+                if (s.out != null) {
+                    // Save as we go, so a long run that gets stopped still leaves its best round.
+                    network.save(s.out);
+                }
             }
         }
         double[] weights = new double[bestWeights.length];

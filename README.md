@@ -23,6 +23,12 @@ sends it off at an angle. After any wall or brick bounce it travels at least 12Â
 (`GameConfig.minVerticalAngleDegrees`), so it can't get stuck going almost sideways. The paddle
 moves in the same small steps as the ball, so it can't jump sideways onto a ball it has missed.
 
+**Paddle control:** the paddle speeds up over its first 6 frames of a move
+(`GameConfig.paddleAcceleration`, 0 = full speed at once) and stops dead when released, so a tap
+moves it about 1.4 pixels and it can stop exactly where it should. Before, it moved in 8.7 pixel
+steps, which was the main reason aimed shots missed. A ball that touches two bricks at once, at
+the seam between them, bounces off their combined surface rather than one brick's corner.
+
 **Target brick:** one brick at a time is the target, marked with a pulsing outline, a crosshair
 and "x5". It's always the lowest brick left in some column, so the ball can reach it. Breaking it
 scores 5 times its normal points, then a new target is picked. `GameConfig.targetBrick` switches
@@ -123,6 +129,13 @@ Results on 1000 fresh games, three training seeds (best.nnet is seed 2):
 | Wins | 97% | 100% / 100% / 99% | 100% |
 | Missed balls per game | 0.52 | 0.08 / 0.02 / 0.05 | 0 |
 | Original formula, no targets (cleared) | 5,119 (92%) | 5,227 / 5,233 / 5,231 (99-100%) | |
+
+With the accelerating paddle (13 December) the hand-written aimer hits the target with 88% of
+its return shots (was 73%), and the bundled network, unchanged, now gets 75% of its bricks from
+targets (was 63%), score 13,878, 100% wins, 0.02 missed balls per game over 500 fresh games.
+Networks retrained for the new paddle (`inputs=TARGET_LANDING_MOTION`, which adds the paddle's
+speed; 32 hidden, 15 rounds, `decay=0.85`) reached 75-77% in two of three seeds but stalled at
+58% in the third, so the bundled network was kept.
 
 Without the landing input, imitation stalls at about 38% of shots on target: the network needs
 to be told where the ball will come down. `./gradlew train ... from=bundled` still works on the new

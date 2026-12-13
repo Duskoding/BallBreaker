@@ -248,3 +248,20 @@ best round). With the landing input and 24 hidden neurons, three seeds all reach
 balls per game, against 4,637 / 37% / 97% / 0.52 before). Seed 2 is the new best.nnet; the
 previous one is `experiments/ga-cc10.nnet`. Training from a network now also keeps its inputs, and
 copying weights refuses to drop inputs. Full table in the README.
+
+## Update, 13 December 2026: why aimed shots missed, and a finer paddle
+
+Classifying 19,619 of the hand-written aimer's shots: 13% missed because the paddle couldn't stop
+at the right spot (it moved in 8.7 px steps; a few pixels is several degrees), 8% clipped a
+neighbouring brick despite good positioning, 5% had targets beyond the paddle's 60 degrees, and
+1% had another brick in the way. Paddle speed itself was never the problem.
+
+Changes: the paddle now speeds up over 6 frames and stops dead (a tap moves 1.4 px); a ball
+touching two bricks at once bounces off their combined surface; the aimer stops short and taps
+into place, and aims as steeply as it can at out-of-reach targets (straight up repeated the same
+path up an empty column forever once positioning was exact). Result: the aimer hits 88% of shots
+(was 73%). The bundled network, without retraining, went from 63% to 75% of bricks being targets
+(500 games: score 13,878, 100% wins, 0.02 misses). Retrained networks with the paddle's speed as
+an extra input reached 75-77% in two seeds and 58% in a third, so the bundled network stays.
+`ImitationTrainer` now saves its best round as it goes (a 30-minute limit stopped the last runs
+before they saved).
