@@ -30,6 +30,7 @@ public final class BrickBreakerEngine {
     private int lives;
     private long stepCount;
     private int paddleHitsSinceBrick;
+    private double paddleVelocity;
     private Brick target;
     private int targetsHit;
     private int targetStreak;
@@ -62,6 +63,7 @@ public final class BrickBreakerEngine {
         lives = config.startingLives;
         stepCount = 0;
         paddleHitsSinceBrick = 0;
+        paddleVelocity = 0;
         targetsHit = 0;
         targetStreak = 0;
         targetStreakSteps = 0;
@@ -169,11 +171,40 @@ public final class BrickBreakerEngine {
         return moveBall(startX, endX);
     }
 
+    /**
+     * Move the paddle. It speeds up over the first few frames of a move (see
+     * {@link GameConfig#paddleAcceleration}) and stops dead on NONE, on a change of direction, or
+     * at a wall. So holding a direction covers ground quickly, and a single tap moves it only a
+     * pixel or two, which lets it stop exactly where it should.
+     */
     private void movePaddle(Action action) {
-        double dir = action == Action.LEFT ? -1 : action == Action.RIGHT ? 1 : 0;
-        paddle.x += dir * config.paddleSpeed * config.dt;
+        int dir = action == Action.LEFT ? -1 : action == Action.RIGHT ? 1 : 0;
+        if (dir == 0 || Math.signum(paddleVelocity) == -dir) {
+            paddleVelocity = 0;
+        }
+        if (dir != 0) {
+            paddleVelocity = dir * nextPaddleSpeed(Math.abs(paddleVelocity));
+        }
+        paddle.x += paddleVelocity * config.dt;
         double half = paddle.width / 2;
-        paddle.x = Math.max(half, Math.min(config.width - half, paddle.x));
+        double clamped = Math.max(half, Math.min(config.width - half, paddle.x));
+        if (clamped != paddle.x) {
+            paddle.x = clamped;
+            paddleVelocity = 0;
+        }
+    }
+
+    /** The paddle's speed after one more frame of pushing, starting from {@code speed}. */
+    public double nextPaddleSpeed(double speed) {
+        if (config.paddleAcceleration <= 0) {
+            return config.paddleSpeed;
+        }
+        return Math.min(config.paddleSpeed, speed + config.paddleAcceleration * config.dt);
+    }
+
+    /** The paddle's current velocity in pixels per second (negative = moving left). */
+    public double paddleVelocity() {
+        return paddleVelocity;
     }
 
     private void setVelocityFromAngle(double angleFromVertical) {
@@ -362,15 +393,20 @@ public final class BrickBreakerEngine {
 
     /**
      * Break at most one brick per sub-step: the one whose surface is closest to the ball's centre.
-     * The ball bounces off the brick's surface at the point it touches (a corner counts as a
-     * rounded surface), and is pushed back out so it can't touch the same spot twice.
+     * The ball bounces off the surface where it touches (a corner counts as a rounded surface). If
+     * it touches two bricks at once, at the seam between them, it bounces off their combined
+     * surface (flat across the seam), not off one brick's corner. It is pushed back out of every
+     * brick it touches so it can't touch the same spot twice.
      */
     private Brick collideWithBricks() {
         Brick best = null;
-        double bestDx = 0;
-        double bestDy = 0;
         double bestDistSq = Double.MAX_VALUE;
+        double normalX = 0;
+        double normalY = 0;
+        double pushX = 0;
+        double pushY = 0;
         double r = ball.radius;
+        List<Brick> inside = new ArrayList<>();
 
         for (Brick b : bricks) {
             if (!b.alive) {
@@ -381,14 +417,27 @@ public final class BrickBreakerEngine {
             double dx = ball.x - closestX;
             double dy = ball.y - closestY;
             double distSq = dx * dx + dy * dy;
-            if (distSq >= r * r || distSq >= bestDistSq) {
+            if (distSq >= r * r) {
                 continue;
             }
-            best = b;
-            bestDx = dx;
-            bestDy = dy;
-            bestDistSq = distSq;
+            if (distSq < bestDistSq) {
+                best = b;
+                bestDistSq = distSq;
+            }
+            double dist = Math.sqrt(distSq);
+            if (dist > 1e-9) {
+                normalX += dx / dist;
+                normalY += dy / dist;
+                // Push the ball back out of this brick along its own surface normal (after every
+                // contact has been found, so moving out of one doesn't hide another).
+                pushX += dx / dist * (r - dist);
+                pushY += dy / dist * (r - dist);
+            } else {
+                inside.add(b);
+            }
         }
+        ball.x += pushX;
+        ball.y += pushY;
 
         if (best == null) {
             return null;
@@ -397,23 +446,21 @@ public final class BrickBreakerEngine {
         best.alive = false;
         bricksRemaining--;
 
-        double dist = Math.sqrt(bestDistSq);
-        if (dist > 1e-9) {
-            // Normal of the surface at the contact point, pointing out of the brick.
-            double nx = bestDx / dist;
-            double ny = bestDy / dist;
-            ball.x += nx * (r - dist);
-            ball.y += ny * (r - dist);
+        double length = Math.hypot(normalX, normalY);
+        if (length > 1e-9) {
+            double nx = normalX / length;
+            double ny = normalY / length;
             double along = ball.vx * nx + ball.vy * ny;
             if (along < 0) {
                 ball.vx -= 2 * along * nx;
                 ball.vy -= 2 * along * ny;
             }
         } else {
-            // The centre is inside the brick (only possible if it was placed there): bounce off
+            // The centre is inside a brick (only possible if it was placed there): bounce off
             // whichever face the ball penetrated least.
-            double overlapX = Math.min(ball.x + r - best.x, best.x + best.width - (ball.x - r));
-            double overlapY = Math.min(ball.y + r - best.y, best.y + best.height - (ball.y - r));
+            Brick b = inside.isEmpty() ? best : inside.get(0);
+            double overlapX = Math.min(ball.x + r - b.x, b.x + b.width - (ball.x - r));
+            double overlapY = Math.min(ball.y + r - b.y, b.y + b.height - (ball.y - r));
             if (overlapX < overlapY) {
                 ball.vx = -ball.vx;
             } else {

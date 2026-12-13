@@ -19,7 +19,7 @@ public final class AimOracle implements Controller {
     private final double tolerance;
 
     public AimOracle() {
-        this(2);
+        this(0.5);
     }
 
     public AimOracle(double tolerance) {
@@ -29,7 +29,19 @@ public final class AimOracle implements Controller {
     @Override
     public Action decide(BrickBreakerEngine game) {
         double gap = paddlePositionFor(game) - game.paddle().x;
-        return gap > tolerance ? Action.RIGHT : gap < -tolerance ? Action.LEFT : Action.NONE;
+        if (Math.abs(gap) <= tolerance) {
+            return Action.NONE;
+        }
+        // How far one more frame of pushing towards the spot would move the paddle. If that
+        // overshoots by more than stopping short would leave, stop now (the paddle stops dead) and
+        // close the rest with small taps.
+        double velocity = game.paddleVelocity();
+        double speed = Math.signum(velocity) == Math.signum(gap) ? Math.abs(velocity) : 0;
+        double step = game.nextPaddleSpeed(speed) * game.config().dt;
+        if (Math.abs(gap) < step / 2) {
+            return Action.NONE;
+        }
+        return gap > 0 ? Action.RIGHT : Action.LEFT;
     }
 
     /** Where the paddle's centre should be right now. */
@@ -42,7 +54,13 @@ public final class AimOracle implements Controller {
         double landingX = game.predictLandingX();
         Double angle = shotAngle(game, landingX);
         if (angle == null) {
-            return landingX;
+            if (game.target() == null) {
+                return landingX;
+            }
+            // Out of reach: send it as steeply as the paddle allows towards the target, rather
+            // than straight up (which can repeat the same path up an empty column forever).
+            double toTarget = game.target().x + game.target().width / 2 - landingX;
+            angle = Math.copySign(Math.toRadians(game.config().maxBounceAngleDegrees), toTarget);
         }
         Paddle paddle = game.paddle();
         GameConfig config = game.config();

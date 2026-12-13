@@ -16,6 +16,12 @@ public final class GameConfig {
     /** Distance from the bottom of the screen to the bottom of the paddle. */
     public double paddleBottomMargin = 30;
     public double paddleSpeed = 520;
+    /**
+     * How fast the paddle speeds up (pixels per second, per second) while a direction is held: at
+     * 5200 it reaches full speed in 0.1 s (6 frames), and a one-frame tap moves it 1.4 pixels. It
+     * stops dead when released. 0 means no speeding up: full speed at once (8.7 pixel steps).
+     */
+    public double paddleAcceleration = 5200;
 
     public double ballRadius = 7;
     public double ballSpeed = 420;

@@ -12,28 +12,33 @@ import duskis.engine.Paddle;
  */
 public enum InputSet {
     /** Ball x, ball y, paddle x, paddle y, ball vx, ball vy. */
-    BASIC(false, false, false, false),
+    BASIC(false, false, false, false, false),
     /** BASIC plus paddle hits since the last brick was broken (lets it notice it's stuck). */
-    HITS_SINCE_BRICK(true, false, false, false),
+    HITS_SINCE_BRICK(true, false, false, false, false),
     /**
      * BASIC plus, for each column, how much of it has been cleared (0 = full, 1 = empty), so it
      * can see where bricks are. A full board gives all zeros, so these inputs don't disturb the
      * network until bricks start disappearing.
      */
-    BRICK_COLUMNS(false, true, false, false),
+    BRICK_COLUMNS(false, true, false, false, false),
     /** BASIC plus both of the above. */
-    HITS_AND_COLUMNS(true, true, false, false),
+    HITS_AND_COLUMNS(true, true, false, false, false),
     /**
      * BASIC plus where the target brick is (its centre x and y, scaled like the ball), so the
      * network can learn to aim at it. With target bricks switched off, the lowest brick in the
      * column nearest the ball stands in (see {@link #nearestReachableBrick}).
      */
-    TARGET(false, false, true, false),
+    TARGET(false, false, true, false, false),
     /**
      * TARGET plus where the ball will next reach the paddle's height (predicted by the engine,
      * with wall and ceiling bounces), so the network only has to choose where to catch it.
      */
-    TARGET_LANDING(false, false, true, true);
+    TARGET_LANDING(false, false, true, true, false),
+    /**
+     * TARGET_LANDING plus the paddle's own speed (it speeds up over a few frames, so where it will
+     * be next depends on how fast it is already going).
+     */
+    TARGET_LANDING_MOTION(false, false, true, true, true);
 
     private static final int BASIC_COUNT = 6;
 
@@ -41,17 +46,19 @@ public enum InputSet {
     private final boolean columns;
     private final boolean target;
     private final boolean landing;
+    private final boolean motion;
 
-    InputSet(boolean hits, boolean columns, boolean target, boolean landing) {
+    InputSet(boolean hits, boolean columns, boolean target, boolean landing, boolean motion) {
         this.hits = hits;
         this.columns = columns;
         this.target = target;
         this.landing = landing;
+        this.motion = motion;
     }
 
     public int size(GameConfig config) {
         return BASIC_COUNT + (hits ? 1 : 0) + (columns ? config.brickColumns : 0) + (target ? 2 : 0)
-                + (landing ? 1 : 0);
+                + (landing ? 1 : 0) + (motion ? 1 : 0);
     }
 
     /** The input set a network with this many inputs was built for. */
@@ -89,6 +96,9 @@ public enum InputSet {
         if (landing) {
             out[i++] = "landing x";
         }
+        if (motion) {
+            out[i++] = "paddle speed";
+        }
         return out;
     }
 
@@ -119,6 +129,9 @@ public enum InputSet {
         }
         if (landing) {
             out[i++] = game.predictLandingX() / c.width;
+        }
+        if (motion) {
+            out[i++] = game.paddleVelocity() / c.paddleSpeed;
         }
     }
 

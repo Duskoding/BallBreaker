@@ -58,6 +58,6 @@ class ImitationTest {
         s.testGames = 3;
         s.out = null;
         NeuralNetwork<?> network = ImitationTrainer.train(s, config);
-        assertEquals(InputSet.TARGET_LANDING.size(config), network.getInputsCount());
+        assertEquals(InputSet.TARGET_LANDING_MOTION.size(config), network.getInputsCount());
     }
 }
