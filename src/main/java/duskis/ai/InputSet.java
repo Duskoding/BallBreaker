@@ -56,6 +56,14 @@ public enum InputSet {
         this.motion = motion;
     }
 
+    /** Position of the "landing x" input, or -1 if this set has none. */
+    public int landingIndex(GameConfig config) {
+        if (!landing) {
+            return -1;
+        }
+        return BASIC_COUNT + (hits ? 1 : 0) + (columns ? config.brickColumns : 0) + (target ? 2 : 0);
+    }
+
     public int size(GameConfig config) {
         return BASIC_COUNT + (hits ? 1 : 0) + (columns ? config.brickColumns : 0) + (target ? 2 : 0)
                 + (landing ? 1 : 0) + (motion ? 1 : 0);

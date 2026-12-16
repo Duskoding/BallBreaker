@@ -20,6 +20,7 @@ public final class NeuralController implements Controller {
     private final NeuralNetwork<?> network;
     private InputSet inputSet;
     private double[] inputs;
+    private boolean hideLanding;
 
     public NeuralController(NeuralNetwork<?> network) {
         this.network = network;
@@ -29,6 +30,14 @@ public final class NeuralController implements Controller {
         return network;
     }
 
+    /**
+     * When true, the "landing x" input (if the network has one) gets the ball's current x instead
+     * of the engine's prediction, so the network has to manage without that hint.
+     */
+    public void setHideLanding(boolean hide) {
+        this.hideLanding = hide;
+    }
+
     @Override
     public Action decide(BrickBreakerEngine game) {
         if (inputs == null) {
@@ -36,6 +45,12 @@ public final class NeuralController implements Controller {
             inputSet = InputSet.forInputCount(inputs.length, game.config());
         }
         inputSet.fill(game, inputs);
+        if (hideLanding) {
+            int i = inputSet.landingIndex(game.config());
+            if (i >= 0) {
+                inputs[i] = game.ball().x / game.config().width;
+            }
+        }
         network.setInput(inputs);
         network.calculate();
         return toAction(network.getOutput());

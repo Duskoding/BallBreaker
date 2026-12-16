@@ -58,6 +58,18 @@ public final class GaConfig {
      * this probability (0 = off). Same noise pattern for every network on the same game seed.
      */
     public double actionNoise = 0;
+    /**
+     * Teacher bonus: in training games, fitness gets teacherWeight x (share of moves that match
+     * AimOracle). 0 = off. With teacherFadeGenerations > 0 the bonus shrinks linearly to 0 over
+     * that many generations, so the teacher only guides the start.
+     */
+    public double teacherWeight = 0;
+    public int teacherFadeGenerations = 0;
+    /**
+     * Chance that a training game is played with the "landing x" input hidden (it gets the ball's
+     * current x instead), so networks learn to cope without the engine's prediction.
+     */
+    public double landingDropout = 0;
     /** At the end, each generation's champion plays this many new games; the best average is saved. */
     public int validationGames = 100;
 

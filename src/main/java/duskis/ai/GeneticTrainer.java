@@ -89,6 +89,7 @@ public final class GeneticTrainer {
         ThreadLocal<Worker> workers = ThreadLocal.withInitial(Worker::new);
         try {
             for (int gen = 1; gen <= ga.generations; gen++) {
+                currentTeacherWeight = teacherWeightFor(gen);
                 Stage stage = gen <= ga.drillGenerations ? Stage.CATCH_DRILLS
                         : gen <= ga.drillGenerations + ga.aimDrillGenerations ? Stage.AIM_DRILLS : Stage.GAMES;
                 long[] seeds = randomSeeds(stage == Stage.CATCH_DRILLS ? ga.drillsPerNetwork
@@ -274,6 +275,19 @@ public final class GeneticTrainer {
     }
 
     /** One per thread: a reusable network, controller and engine. */
+    /** Teacher bonus weight in effect this generation (read by the worker threads). */
+    private volatile double currentTeacherWeight;
+
+    private double teacherWeightFor(int gen) {
+        if (ga.teacherWeight <= 0) {
+            return 0;
+        }
+        if (ga.teacherFadeGenerations <= 0) {
+            return ga.teacherWeight;
+        }
+        return ga.teacherWeight * Math.max(0, 1 - (gen - 1) / (double) ga.teacherFadeGenerations);
+    }
+
     private final class Worker {
         private final NeuralNetwork<?> network = NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game);
         private final NeuralController controller = new NeuralController(network);
@@ -289,6 +303,23 @@ public final class GeneticTrainer {
             return ga.actionNoise > 0 ? new NoisyController(controller, ga.actionNoise, seed) : controller;
         }
 
+        /** One training game, with landing dropout and the teacher bonus when they are on. */
+        private Evaluation playGame(int i, long seed) {
+            controller.setHideLanding(ga.landingDropout > 0
+                    && new Random(seed ^ 0x5DEECE66DL).nextDouble() < ga.landingDropout);
+            double weight = currentTeacherWeight;
+            Controller p = player(seed);
+            TeacherAgreement watched = weight > 0 ? new TeacherAgreement(p) : null;
+            Evaluation e = (isNoTargetGame(i) ? noTargetEvaluator : evaluator).play(
+                    watched != null ? watched : p, seed);
+            if (watched == null) {
+                return e;
+            }
+            int bonus = (int) Math.round(weight * watched.agreement());
+            return new Evaluation(e.fitness() + bonus, e.bricksHit(), e.paddleHits(), e.livesLost(), e.steps(),
+                    e.stopReason(), e.targetsHit());
+        }
+
         Score evaluate(double[] genome, long[] seeds, Stage stage, long[] mixedDrills) {
             network.setWeights(genome);
             List<Evaluation> games = new ArrayList<>(seeds.length);
@@ -297,10 +328,11 @@ public final class GeneticTrainer {
                 Evaluation e = switch (stage) {
                     case CATCH_DRILLS -> drill.evaluate(controller, seed);
                     case AIM_DRILLS -> aimDrill.evaluate(controller, seed, ga.aimCatchPoints, ga.aimHitPoints);
-                    default -> (isNoTargetGame(i) ? noTargetEvaluator : evaluator).play(player(seed), seed);
+                    default -> playGame(i, seed);
                 };
                 games.add(e);
             }
+            controller.setHideLanding(false);
             if (mixedDrills.length == 0) {
                 return Score.of(games);
             }
