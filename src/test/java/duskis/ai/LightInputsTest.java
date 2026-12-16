@@ -67,7 +67,6 @@ class LightInputsTest {
 
     @Test
     void earlyPaddleAccelerationIsRestoredAfterTraining() {
-        GameConfig game = new GameConfig();
         GaConfig ga = new GaConfig();
         ga.populationSize = 6;
         ga.generations = 2;
@@ -77,6 +76,7 @@ class LightInputsTest {
         ga.saveBestTo = null;
         ga.earlyAccelGenerations = 1;
         ga.earlyAccel = 0;
+        GameConfig game = new GameConfig();
         new GeneticTrainer(ga, game).train(stats -> { });
         assertEquals(new GameConfig().paddleAcceleration, game.paddleAcceleration, 0);
     }
