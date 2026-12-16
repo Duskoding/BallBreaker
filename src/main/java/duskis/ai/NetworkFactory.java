@@ -139,6 +139,9 @@ public final class NetworkFactory {
     public static int[] weightsFromInputs(NeuralNetwork<?> network, int firstInput) {
         List<Neuron> fromInputs = new ArrayList<>();
         Neuron[] inputs = network.getInputNeurons();
+        if (firstInput >= inputs.length) {
+            return new int[0];
+        }
         fromInputs.addAll(Arrays.asList(inputs).subList(firstInput, inputs.length));
         List<Integer> positions = new ArrayList<>();
         int index = 0;

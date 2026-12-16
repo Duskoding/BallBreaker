@@ -38,7 +38,19 @@ public enum InputSet {
      * TARGET_LANDING plus the paddle's own speed (it speeds up over a few frames, so where it will
      * be next depends on how fast it is already going).
      */
-    TARGET_LANDING_MOTION(false, false, true, true, true);
+    TARGET_LANDING_MOTION(false, false, true, true, true),
+    /**
+     * Only 3 inputs: ball x, paddle x, and the paddle's bounce angle at the ball (where the ball is
+     * above the concave paddle decides the angle it would leave at: 0 in the centre, +/-1 = +/-60
+     * degrees at the edges). No height, speed or target.
+     */
+    PADDLE_ANGLE(3),
+    /**
+     * PADDLE_ANGLE plus the angle to the target brick, measured from the ball's x at paddle height,
+     * on the same scale (1 = 60 degrees). When the two angles match as the ball lands, the shot
+     * goes at the target.
+     */
+    PADDLE_TARGET_ANGLES(4);
 
     private static final int BASIC_COUNT = 6;
 
@@ -47,6 +59,8 @@ public enum InputSet {
     private final boolean target;
     private final boolean landing;
     private final boolean motion;
+    /** 0 for the sets built on the 6 basic inputs; otherwise the size of an angle-only set. */
+    private final int angleInputs;
 
     InputSet(boolean hits, boolean columns, boolean target, boolean landing, boolean motion) {
         this.hits = hits;
@@ -54,6 +68,16 @@ public enum InputSet {
         this.target = target;
         this.landing = landing;
         this.motion = motion;
+        this.angleInputs = 0;
+    }
+
+    InputSet(int angleInputs) {
+        this.hits = false;
+        this.columns = false;
+        this.target = false;
+        this.landing = false;
+        this.motion = false;
+        this.angleInputs = angleInputs;
     }
 
     /** Position of the "landing x" input, or -1 if this set has none. */
@@ -65,6 +89,9 @@ public enum InputSet {
     }
 
     public int size(GameConfig config) {
+        if (angleInputs > 0) {
+            return angleInputs;
+        }
         return BASIC_COUNT + (hits ? 1 : 0) + (columns ? config.brickColumns : 0) + (target ? 2 : 0)
                 + (landing ? 1 : 0) + (motion ? 1 : 0);
     }
@@ -82,6 +109,15 @@ public enum InputSet {
     /** A short name for each input, in the same order as {@link #fill}. */
     public String[] labels(GameConfig config) {
         String[] out = new String[size(config)];
+        if (angleInputs > 0) {
+            out[0] = "ball x";
+            out[1] = "paddle x";
+            out[2] = "paddle angle";
+            if (angleInputs > 3) {
+                out[3] = "target angle";
+            }
+            return out;
+        }
         int i = 0;
         out[i++] = "ball x";
         out[i++] = "ball y";
@@ -112,6 +148,10 @@ public enum InputSet {
 
     /** Fill {@code out} (length {@link #size}) with this step's inputs, each scaled to about -1..1. */
     public void fill(BrickBreakerEngine game, double[] out) {
+        if (angleInputs > 0) {
+            fillAngles(game, out);
+            return;
+        }
         GameConfig c = game.config();
         Ball ball = game.ball();
         Paddle paddle = game.paddle();
@@ -140,6 +180,27 @@ public enum InputSet {
         }
         if (motion) {
             out[i++] = game.paddleVelocity() / c.paddleSpeed;
+        }
+    }
+
+    private void fillAngles(BrickBreakerEngine game, double[] out) {
+        GameConfig c = game.config();
+        Ball ball = game.ball();
+        Paddle paddle = game.paddle();
+        double maxAngle = Math.toRadians(c.maxBounceAngleDegrees);
+        out[0] = ball.x / c.width;
+        out[1] = paddle.x / c.width;
+        // Bounce angle the paddle would give a ball at this x, as a share of the maximum.
+        out[2] = Paddle.bounceAngle(paddle.hitOffset(ball.x), maxAngle) / maxAngle;
+        if (angleInputs > 3) {
+            Brick t = game.target() != null ? game.target() : nearestReachableBrick(game);
+            if (t == null) {
+                out[3] = 0;
+            } else {
+                double dx = t.x + t.width / 2 - ball.x;
+                double dy = paddle.y - (t.y + t.height);
+                out[3] = Math.atan2(dx, dy) / maxAngle;
+            }
         }
     }
 
