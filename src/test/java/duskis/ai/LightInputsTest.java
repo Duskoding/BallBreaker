@@ -2,9 +2,11 @@ package duskis.ai;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import duskis.engine.Action;
 import duskis.engine.Ball;
 import duskis.engine.BrickBreakerEngine;
 import duskis.engine.GameConfig;
+import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.neuroph.core.NeuralNetwork;
 
@@ -79,5 +81,36 @@ class LightInputsTest {
         GameConfig game = new GameConfig();
         new GeneticTrainer(ga, game).train(stats -> { });
         assertEquals(new GameConfig().paddleAcceleration, game.paddleAcceleration, 0);
+    }
+
+    @Test
+    void convertingToRawInputsKeepsThePlay() {
+        // A TARGET_LINE network moved onto RAW_LINE: paddle y folds into the bias, paddle speed starts at 0.
+        NeuralNetwork<?> line = NetworkFactory.create(6, InputSet.TARGET_LINE, config);
+        Random random = new Random(9);
+        double[] w = new double[line.getWeights().length];
+        for (int i = 0; i < w.length; i++) {
+            w[i] = random.nextDouble() * 2 - 1;
+        }
+        line.setWeights(w);
+        NeuralNetwork<?> raw = NetworkFactory.convertInputs(line, InputSet.RAW_LINE, config);
+        assertEquals(InputSet.RAW_LINE, InputSet.forNetwork(raw, config));
+        BrickBreakerEngine a = new BrickBreakerEngine(config);
+        BrickBreakerEngine b = new BrickBreakerEngine(config);
+        a.reset(8);
+        b.reset(8);
+        NeuralController before = new NeuralController(line);
+        NeuralController after = new NeuralController(raw);
+        for (int i = 0; i < 3000 && !a.isOver(); i++) {
+            Action move = before.decide(a);
+            double[] out1 = line.getOutput().clone();
+            assertEquals(move, after.decide(b), "step " + i);
+            double[] out2 = raw.getOutput();
+            for (int k = 0; k < out1.length; k++) {
+                assertEquals(out1[k], out2[k], 1e-9, "step " + i);
+            }
+            a.step(move);
+            b.step(move);
+        }
     }
 }

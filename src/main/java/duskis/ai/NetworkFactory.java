@@ -161,4 +161,92 @@ public final class NetworkFactory {
         }
         return positions.stream().mapToInt(Integer::intValue).toArray();
     }
+
+    /**
+     * Move a trained network onto a different input set, matching inputs by name
+     * ({@link InputSet#labels}). An old input that never changes (paddle y) is folded into the
+     * bias, so dropping it changes nothing; a new input starts with weight 0. The result plays
+     * exactly like {@code trained} until the new inputs' weights evolve. Other old inputs must
+     * exist in the new set.
+     */
+    public static NeuralNetwork<?> convertInputs(NeuralNetwork<?> trained, InputSet to, GameConfig config) {
+        InputSet from = InputSet.forNetwork(trained, config);
+        List<String> oldNames = Arrays.asList(from.labels(config));
+        List<String> newNames = Arrays.asList(to.labels(config));
+        int hidden = trained.getLayerAt(1).getNeuronsCount() - 1;
+        NeuralNetwork<?> result = create(hidden, to, config);
+        Neuron[] oldInputs = trained.getLayerAt(0).getNeurons();
+        Neuron[] newInputs = result.getLayerAt(0).getNeurons();
+        Neuron[] oldHidden = trained.getLayerAt(1).getNeurons();
+        Neuron[] newHidden = result.getLayerAt(1).getNeurons();
+        double paddleY = config.paddleY() / config.height;
+        for (int n = 0; n < oldHidden.length; n++) {
+            if (oldHidden[n] instanceof BiasNeuron) {
+                continue;
+            }
+            double bias = 0;
+            for (Connection c : oldHidden[n].getInputConnections()) {
+                Neuron source = c.getFromNeuron();
+                double w = c.getWeight().getValue();
+                if (source instanceof BiasNeuron) {
+                    bias += w;
+                    continue;
+                }
+                String name = oldNames.get(indexWithoutBias(oldInputs, source));
+                int target = newNames.indexOf(name);
+                if (target >= 0) {
+                    newHidden[n].getConnectionFrom(plainAt(newInputs, target)).getWeight().setValue(w);
+                } else if (name.equals("paddle y")) {
+                    bias += w * paddleY;
+                } else {
+                    throw new IllegalArgumentException("the new input set has no \"" + name + "\"");
+                }
+            }
+            for (Connection c : newHidden[n].getInputConnections()) {
+                Neuron source = c.getFromNeuron();
+                if (source instanceof BiasNeuron) {
+                    c.getWeight().setValue(bias);
+                } else if (!oldNames.contains(newNames.get(indexWithoutBias(newInputs, source)))) {
+                    c.getWeight().setValue(0);
+                }
+            }
+        }
+        // Hidden to output weights are unchanged.
+        Neuron[] oldOut = trained.getLayerAt(2).getNeurons();
+        Neuron[] newOut = result.getLayerAt(2).getNeurons();
+        for (int o = 0; o < oldOut.length; o++) {
+            Connection[] oldC = oldOut[o].getInputConnections();
+            Connection[] newC = newOut[o].getInputConnections();
+            for (int k = 0; k < oldC.length; k++) {
+                newC[k].getWeight().setValue(oldC[k].getWeight().getValue());
+            }
+        }
+        return result;
+    }
+
+    private static int indexWithoutBias(Neuron[] layer, Neuron neuron) {
+        int index = 0;
+        for (Neuron n : layer) {
+            if (n == neuron) {
+                return index;
+            }
+            if (!(n instanceof BiasNeuron)) {
+                index++;
+            }
+        }
+        throw new IllegalArgumentException("neuron not in layer");
+    }
+
+    private static Neuron plainAt(Neuron[] layer, int index) {
+        int i = 0;
+        for (Neuron n : layer) {
+            if (!(n instanceof BiasNeuron)) {
+                if (i == index) {
+                    return n;
+                }
+                i++;
+            }
+        }
+        throw new IllegalArgumentException("no input " + index);
+    }
 }
