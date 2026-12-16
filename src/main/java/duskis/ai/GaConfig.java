@@ -83,6 +83,12 @@ public final class GaConfig {
      * acceleration is earlyAccel (e.g. 0 = full speed at once, which is easier to discover), then
      * the game's own setting. 0 generations = off.
      */
+    /**
+     * Start from a mix of two trained networks: {@link #startFrom} and this one (a .nnet file).
+     * They are merged side by side ({@link NetworkFactory#merge}); generation 1 holds both pure
+     * parents and blends with random mixing weights, all mutated except the parents themselves.
+     */
+    public String mixWith = null;
     public int earlyAccelGenerations = 0;
     public double earlyAccel = 0;
     /**

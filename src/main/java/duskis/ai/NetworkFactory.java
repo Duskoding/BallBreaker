@@ -249,4 +249,66 @@ public final class NetworkFactory {
         }
         throw new IllegalArgumentException("no input " + index);
     }
+
+    /**
+     * Merge two trained networks into one with both hidden layers side by side ({@code a}'s
+     * hidden neurons, then {@code b}'s) and input set {@code to}. Each parent's inputs are matched
+     * by name; an input it doesn't have gets weight 0 (and a constant input it has that
+     * {@code to} lacks, paddle y, folds into the bias). The outputs add the parents' output sums,
+     * scaled by {@code weightA} and {@code weightB}: 1 and 0 plays exactly like {@code a}, 0 and 1
+     * exactly like {@code b}, and in between is a blend for evolution to refine.
+     */
+    public static NeuralNetwork<?> merge(NeuralNetwork<?> a, NeuralNetwork<?> b, InputSet to, GameConfig config,
+                                         double weightA, double weightB) {
+        NeuralNetwork<?> na = convertInputs(a, to, config);
+        NeuralNetwork<?> nb = convertInputs(b, to, config);
+        int hiddenA = na.getLayerAt(1).getNeuronsCount() - 1;
+        int hiddenB = nb.getLayerAt(1).getNeuronsCount() - 1;
+        NeuralNetwork<?> result = create(hiddenA + hiddenB, to, config);
+        Neuron[] hidden = result.getLayerAt(1).getNeurons();
+        Neuron[] outputs = result.getLayerAt(2).getNeurons();
+        // Hidden layer: copy each parent's incoming weights (same inputs, same order).
+        int next = 0;
+        for (NeuralNetwork<?> parent : List.of(na, nb)) {
+            for (Neuron source : parent.getLayerAt(1).getNeurons()) {
+                if (source instanceof BiasNeuron) {
+                    continue;
+                }
+                Neuron target = hidden[next++];
+                Connection[] from = source.getInputConnections();
+                Connection[] into = target.getInputConnections();
+                for (int k = 0; k < from.length; k++) {
+                    into[k].getWeight().setValue(from[k].getWeight().getValue());
+                }
+            }
+        }
+        // Output layer: each parent's weights from its own hidden neurons, scaled; biases blended.
+        Neuron bias = null;
+        for (Neuron n : hidden) {
+            if (n instanceof BiasNeuron) {
+                bias = n;
+            }
+        }
+        for (int o = 0; o < outputs.length; o++) {
+            double biasWeight = 0;
+            int offset = 0;
+            for (int p = 0; p < 2; p++) {
+                NeuralNetwork<?> parent = p == 0 ? na : nb;
+                double scale = p == 0 ? weightA : weightB;
+                int plain = 0;
+                for (Connection c : parent.getLayerAt(2).getNeurons()[o].getInputConnections()) {
+                    double w = c.getWeight().getValue() * scale;
+                    if (c.getFromNeuron() instanceof BiasNeuron) {
+                        biasWeight += w;
+                    } else {
+                        outputs[o].getConnectionFrom(plainAt(hidden, offset + plain)).getWeight().setValue(w);
+                        plain++;
+                    }
+                }
+                offset += plain;
+            }
+            outputs[o].getConnectionFrom(bias).getWeight().setValue(biasWeight);
+        }
+        return result;
+    }
 }

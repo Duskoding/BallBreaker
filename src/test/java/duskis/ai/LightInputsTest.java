@@ -113,4 +113,37 @@ class LightInputsTest {
             b.step(move);
         }
     }
+
+    @Test
+    void mergedNetworkPlaysLikeEitherParentAtTheEnds() {
+        NeuralNetwork<?> a = randomNetwork(5, InputSet.TARGET_LINE, 1);
+        NeuralNetwork<?> b = randomNetwork(4, InputSet.TARGET, 2);
+        NeuralNetwork<?> likeA = NetworkFactory.merge(a, b, InputSet.TARGET_LINE, config, 1, 0);
+        NeuralNetwork<?> likeB = NetworkFactory.merge(a, b, InputSet.TARGET_LINE, config, 0, 1);
+        assertEquals(9 + 1, likeA.getLayerAt(1).getNeuronsCount(), "5 + 4 hidden neurons and a bias");
+        BrickBreakerEngine game = new BrickBreakerEngine(config);
+        game.reset(4);
+        for (int i = 0; i < 2000 && !game.isOver(); i++) {
+            assertEquals(outputs(a, game)[0], outputs(likeA, game)[0], 1e-9);
+            assertEquals(outputs(b, game)[1], outputs(likeB, game)[1], 1e-9);
+            game.step(new NeuralController(a).decide(game));
+        }
+    }
+
+    private NeuralNetwork<?> randomNetwork(int hidden, InputSet inputs, long seed) {
+        NeuralNetwork<?> n = NetworkFactory.create(hidden, inputs, config);
+        Random random = new Random(seed);
+        double[] w = new double[n.getWeights().length];
+        for (int i = 0; i < w.length; i++) {
+            w[i] = random.nextDouble() * 2 - 1;
+        }
+        n.setWeights(w);
+        return n;
+    }
+
+    private double[] outputs(NeuralNetwork<?> n, BrickBreakerEngine game) {
+        NeuralController c = new NeuralController(n);
+        c.decide(game);
+        return n.getOutput().clone();
+    }
 }

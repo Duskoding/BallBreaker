@@ -59,6 +59,12 @@ public final class GeneticTrainer {
             if (startNetwork.getInputsCount() > ga.inputSet.size(game)) {
                 ga.inputSet = InputSet.forNetwork(startNetwork, game);
             }
+            if (ga.mixWith != null) {
+                // A mix: the first parent's inputs, both parents' hidden neurons side by side.
+                ga.inputSet = InputSet.forNetwork(startNetwork, game);
+                ga.hiddenNeurons = startHidden + NeuralNetwork.createFromFile(ga.mixWith).getLayerAt(1)
+                        .getNeuronsCount() - 1;
+            }
         }
         int genes = NetworkFactory.weightCount(ga.hiddenNeurons, ga.inputSet, game);
         // RAW_TARGET is not BASIC plus extras: all its inputs start random.
@@ -72,7 +78,17 @@ public final class GeneticTrainer {
         }
         double[][] population = new double[ga.populationSize][];
         double[] start = ga.startFrom == null ? null : startingGenome();
+        NeuralNetwork<?> mixA = ga.mixWith == null ? null : loadStart();
+        NeuralNetwork<?> mixB = ga.mixWith == null ? null : NeuralNetwork.createFromFile(ga.mixWith);
         for (int i = 0; i < population.length; i++) {
+            if (mixA != null) {
+                // Generation 1: both pure parents, then blends with random mixing weights, mutated.
+                double share = i == 0 ? 1 : i == 1 ? 0 : random.nextDouble();
+                double[] mix = toDoubles(NetworkFactory.merge(mixA, mixB, ga.inputSet, game, share, 1 - share)
+                        .getWeights());
+                population[i] = i < 2 ? mix : mutate(mix, null);
+                continue;
+            }
             if (start != null) {
                 // Generation 1: the trained network itself, and mutated copies of it.
                 population[i] = i == 0 ? start.clone() : mutate(start.clone(), null);
@@ -129,6 +145,14 @@ public final class GeneticTrainer {
         return ga.startFrom.equals("bundled")
                 ? BundledNetwork.load().orElseThrow(() -> new IllegalStateException("no bundled network"))
                 : NeuralNetwork.createFromFile(ga.startFrom);
+    }
+
+    private static double[] toDoubles(Double[] values) {
+        double[] out = new double[values.length];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = values[i];
+        }
+        return out;
     }
 
     private double[] startingGenome() {
