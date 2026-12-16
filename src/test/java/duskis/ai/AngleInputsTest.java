@@ -127,6 +127,6 @@ class AngleInputsTest {
         p.x = targetX - 100;
         InputSet.PADDLE_TO_TARGET.fill(game, in);
         assertTrue(in[2] > 0, "target up and to the right");
-        assertEquals("paddle to target", InputSet.PADDLE_TO_TARGET.labels(config)[2]);
+        assertEquals("target angle", InputSet.PADDLE_TO_TARGET.labels(config)[2]);
     }
 }

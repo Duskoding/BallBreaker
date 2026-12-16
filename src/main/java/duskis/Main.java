@@ -107,6 +107,8 @@ public class Main {
         if (args.length > 1) {
             choices.add(new AiViewerPanel.Choice(args[1], NeuralNetwork.createFromFile(args[1])));
         } else {
+            BundledNetwork.load(BundledNetwork.THREE_INPUT).ifPresent(n ->
+                    choices.add(new AiViewerPanel.Choice("3 inputs: ball x, paddle x, angle to target", n)));
             BundledNetwork.load().ifPresent(n ->
                     choices.add(new AiViewerPanel.Choice("bundled (src/main/resources/best.nnet)", n)));
             BundledNetwork.load(BundledNetwork.BEFORE_AIMING).ifPresent(n ->

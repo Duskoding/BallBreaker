@@ -22,6 +22,12 @@ public final class BundledNetwork {
      */
     public static final String SIX_INPUT = "/six-input.nnet";
 
+    /**
+     * The teacher's 3-input network: ball x, paddle x, and the angle from the paddle to the target
+     * brick. Trained by evolution only (no teacher, nothing calculated beyond that one angle).
+     */
+    public static final String THREE_INPUT = "/three-input.nnet";
+
     /** The bundled network, or empty if the game was built without one. */
     public static Optional<NeuralNetwork<?>> load() {
         return load(RESOURCE);

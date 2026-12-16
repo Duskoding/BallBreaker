@@ -242,7 +242,7 @@ public enum InputSet {
                 out[i++] = "angle to ball";
             }
             if (paddleToTarget) {
-                out[i++] = "paddle to target";
+                out[i++] = "target angle";
             }
             if (i < angleInputs) {
                 out[i] = "target angle";
