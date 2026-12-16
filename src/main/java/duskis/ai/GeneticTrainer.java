@@ -57,7 +57,7 @@ public final class GeneticTrainer {
             ga.hiddenNeurons = Math.max(ga.hiddenNeurons, startHidden);
             // Nor drop its inputs: if it sees more than this run's input set, use its input set.
             if (startNetwork.getInputsCount() > ga.inputSet.size(game)) {
-                ga.inputSet = InputSet.forInputCount(startNetwork.getInputsCount(), game);
+                ga.inputSet = InputSet.forNetwork(startNetwork, game);
             }
         }
         int genes = NetworkFactory.weightCount(ga.hiddenNeurons, ga.inputSet, game);

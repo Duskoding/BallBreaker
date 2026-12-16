@@ -5,6 +5,7 @@ import duskis.engine.Brick;
 import duskis.engine.BrickBreakerEngine;
 import duskis.engine.GameConfig;
 import duskis.engine.Paddle;
+import org.neuroph.core.NeuralNetwork;
 
 /**
  * Which numbers the network sees each step. {@link #BASIC} is the original 6 inputs; the others
@@ -44,13 +45,19 @@ public enum InputSet {
      * above the concave paddle decides the angle it would leave at: 0 in the centre, +/-1 = +/-60
      * degrees at the edges). No height, speed or target.
      */
-    PADDLE_ANGLE(3),
+    PADDLE_ANGLE(3, true),
     /**
      * PADDLE_ANGLE plus the angle to the target brick, measured from the ball's x at paddle height,
      * on the same scale (1 = 60 degrees). When the two angles match as the ball lands, the shot
      * goes at the target.
      */
-    PADDLE_TARGET_ANGLES(4);
+    PADDLE_TARGET_ANGLES(4, true),
+    /**
+     * 3 inputs for aiming: ball x, paddle x, and the angle to the target brick (as in
+     * PADDLE_TARGET_ANGLES). The paddle's bounce angle isn't given: it follows from ball x and
+     * paddle x, so the network can work it out itself.
+     */
+    BALL_PADDLE_TARGET(3, false);
 
     private static final int BASIC_COUNT = 6;
 
@@ -61,6 +68,8 @@ public enum InputSet {
     private final boolean motion;
     /** 0 for the sets built on the 6 basic inputs; otherwise the size of an angle-only set. */
     private final int angleInputs;
+    /** For angle-only sets: whether the paddle's bounce angle at the ball is one of the inputs. */
+    private final boolean bounceAngle;
 
     InputSet(boolean hits, boolean columns, boolean target, boolean landing, boolean motion) {
         this.hits = hits;
@@ -69,15 +78,17 @@ public enum InputSet {
         this.landing = landing;
         this.motion = motion;
         this.angleInputs = 0;
+        this.bounceAngle = false;
     }
 
-    InputSet(int angleInputs) {
+    InputSet(int angleInputs, boolean bounceAngle) {
         this.hits = false;
         this.columns = false;
         this.target = false;
         this.landing = false;
         this.motion = false;
         this.angleInputs = angleInputs;
+        this.bounceAngle = bounceAngle;
     }
 
     /** Position of the "landing x" input, or -1 if this set has none. */
@@ -96,6 +107,22 @@ public enum InputSet {
                 + (landing ? 1 : 0) + (motion ? 1 : 0);
     }
 
+    /**
+     * The input set a network was built for: the one named in its label (networks made by
+     * {@link NetworkFactory} carry it), or else the first with that many inputs.
+     */
+    public static InputSet forNetwork(NeuralNetwork<?> network, GameConfig config) {
+        String label = network.getLabel();
+        if (label != null) {
+            for (InputSet set : values()) {
+                if (set.name().equals(label)) {
+                    return set;
+                }
+            }
+        }
+        return forInputCount(network.getInputsCount(), config);
+    }
+
     /** The input set a network with this many inputs was built for. */
     public static InputSet forInputCount(int count, GameConfig config) {
         for (InputSet set : values()) {
@@ -112,9 +139,11 @@ public enum InputSet {
         if (angleInputs > 0) {
             out[0] = "ball x";
             out[1] = "paddle x";
-            out[2] = "paddle angle";
-            if (angleInputs > 3) {
-                out[3] = "target angle";
+            if (bounceAngle) {
+                out[2] = "paddle angle";
+            }
+            if (angleInputs > 3 || !bounceAngle) {
+                out[angleInputs - 1] = "target angle";
             }
             return out;
         }
@@ -188,18 +217,21 @@ public enum InputSet {
         Ball ball = game.ball();
         Paddle paddle = game.paddle();
         double maxAngle = Math.toRadians(c.maxBounceAngleDegrees);
-        out[0] = ball.x / c.width;
-        out[1] = paddle.x / c.width;
-        // Bounce angle the paddle would give a ball at this x, as a share of the maximum.
-        out[2] = Paddle.bounceAngle(paddle.hitOffset(ball.x), maxAngle) / maxAngle;
-        if (angleInputs > 3) {
+        int i = 0;
+        out[i++] = ball.x / c.width;
+        out[i++] = paddle.x / c.width;
+        if (bounceAngle) {
+            // Bounce angle the paddle would give a ball at this x, as a share of the maximum.
+            out[i++] = Paddle.bounceAngle(paddle.hitOffset(ball.x), maxAngle) / maxAngle;
+        }
+        if (i < angleInputs) {
             Brick t = game.target() != null ? game.target() : nearestReachableBrick(game);
             if (t == null) {
-                out[3] = 0;
+                out[i] = 0;
             } else {
                 double dx = t.x + t.width / 2 - ball.x;
                 double dy = paddle.y - (t.y + t.height);
-                out[3] = Math.atan2(dx, dy) / maxAngle;
+                out[i] = Math.atan2(dx, dy) / maxAngle;
             }
         }
     }

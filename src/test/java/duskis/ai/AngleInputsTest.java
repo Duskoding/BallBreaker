@@ -69,4 +69,30 @@ class AngleInputsTest {
         TrainingResult r = new GeneticTrainer(ga, config).train(s -> { });
         assertEquals(NetworkFactory.weightCount(8, InputSet.PADDLE_TARGET_ANGLES, config), r.champion().length);
     }
+
+    @Test
+    void ballPaddleTargetHasTheTargetAngleAsThirdInput() {
+        BrickBreakerEngine game = new BrickBreakerEngine();
+        double[] four = new double[4];
+        double[] three = new double[3];
+        game.ball().x = game.target().x - 50;
+        InputSet.PADDLE_TARGET_ANGLES.fill(game, four);
+        InputSet.BALL_PADDLE_TARGET.fill(game, three);
+        assertEquals(four[0], three[0], 1e-12);
+        assertEquals(four[1], three[1], 1e-12);
+        assertEquals(four[3], three[2], 1e-12, "third input is the target angle");
+        assertEquals("target angle", InputSet.BALL_PADDLE_TARGET.labels(config)[2]);
+    }
+
+    @Test
+    void networkRemembersItsInputSetAcrossSaveAndLoad(@org.junit.jupiter.api.io.TempDir java.io.File dir) {
+        org.neuroph.core.NeuralNetwork<?> net = NetworkFactory.create(8, InputSet.BALL_PADDLE_TARGET, config);
+        String file = new java.io.File(dir, "n.nnet").getPath();
+        net.save(file);
+        org.neuroph.core.NeuralNetwork<?> loaded = org.neuroph.core.NeuralNetwork.createFromFile(file);
+        assertEquals(InputSet.BALL_PADDLE_TARGET, InputSet.forNetwork(loaded, config));
+        // An unlabelled 3-input network still goes by count (the older PADDLE_ANGLE).
+        loaded.setLabel(null);
+        assertEquals(InputSet.PADDLE_ANGLE, InputSet.forNetwork(loaded, config));
+    }
 }

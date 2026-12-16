@@ -42,7 +42,7 @@ public final class NeuralController implements Controller {
     public Action decide(BrickBreakerEngine game) {
         if (inputs == null) {
             inputs = new double[network.getInputsCount()];
-            inputSet = InputSet.forInputCount(inputs.length, game.config());
+            inputSet = InputSet.forNetwork(network, game.config());
         }
         inputSet.fill(game, inputs);
         if (hideLanding) {
