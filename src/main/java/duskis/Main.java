@@ -99,8 +99,8 @@ public class Main {
 
     /**
      * The AI viewer for {@code --view [file]}. With no file it starts with the bundled network
-     * (known to play well); L switches to the network from before aim training, then to your last
-     * training run's best.nnet if there is one.
+     * (known to play well); L switches to the other experiment networks, the network from before
+     * aim training, and then your last training run's best.nnet if there is one.
      */
     private static AiViewerPanel viewer(String[] args, GameConfig config) {
         List<AiViewerPanel.Choice> choices = new ArrayList<>();
@@ -108,7 +108,17 @@ public class Main {
             choices.add(new AiViewerPanel.Choice(args[1], NeuralNetwork.createFromFile(args[1])));
         } else {
             BundledNetwork.load().ifPresent(n ->
-                    choices.add(new AiViewerPanel.Choice("bundled (src/main/resources/best.nnet)", n)));
+                    choices.add(new AiViewerPanel.Choice("bundled: raw inputs + straight-line guess (best.nnet)", n)));
+            // Today's experiments, then the AI that copied the teacher, so L can compare them.
+            String[][] experiments = {
+                {"/experiments/peeled-line.nnet", "peeled: straight-line guess, evolved on score"},
+                {"/experiments/mix-peeled-cc10.nnet", "mix of peeled and CC10, evolved on score"},
+                {"/experiments/ball-x-only.nnet", "no landing hint at all (ball x only)"},
+                {"/experiments/imitation-landing.nnet", "previous: copied the teacher, heavy landing input"},
+            };
+            for (String[] e : experiments) {
+                BundledNetwork.load(e[0]).ifPresent(n -> choices.add(new AiViewerPanel.Choice(e[1], n)));
+            }
             BundledNetwork.load(BundledNetwork.BEFORE_AIMING).ifPresent(n ->
                     choices.add(new AiViewerPanel.Choice("before aim training", n)));
             BundledNetwork.load(BundledNetwork.SIX_INPUT).ifPresent(n ->

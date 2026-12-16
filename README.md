@@ -96,6 +96,32 @@ Plays the games back to back with no window and prints wins, scores and speed
 ./gradlew test
 ```
 
+#### The bundled AI on `freeroam`: lighter inputs, no teacher in training
+
+The bundled AI here (`src/main/resources/best.nnet`, `RAW_LINE`: 9 inputs, 24 hidden) sees only game
+state (ball x, y, vx, vy; paddle x and speed; target x, y) plus one light hint, "line x": where
+the ball would reach the paddle's height in a straight line, ignoring the side walls. Working out
+wall bounces is left to the network. It came from the imitation-trained AI by peeling layers off
+with the genetic algorithm, scored on game score only (no teacher):
+1. `landingFade=10 fadeTo=line`: the engine's landing prediction is blended into the straight-line
+   guess over 10 generations (`experiments/peeled-line.nnet`).
+2. `NetworkFactory.convertInputs` to `RAW_LINE` (paddle y folded into the bias, paddle speed added
+   at weight 0), then 30 more generations (`mutStrength=0.15`).
+
+500 fresh games (aim rate = return shots that hit the target):
+
+| Network (L switches in the viewer) | Aim rate | Targets / bricks | Score | Wins | Misses |
+|---|---|---|---|---|---|
+| bundled: raw inputs + line x | 84.6% | 75.9% | 13,998 | 99% | 0.26 |
+| `peeled-line.nnet` | 83.4% | 74.4% | 13,519 | 100% | 0.16 |
+| `mix-peeled-cc10.nnet` (peeled and CC10 merged, `mixWith=`) | 82.9% | 72.7% | 12,763 | 100% | 0.18 |
+| `ball-x-only.nnet` (no landing hint at all) | 71.5% | 61.4% | 8,845 | 100% | 0.05 |
+| `imitation-landing.nnet` (copied the teacher, previous bundled AI) | 82.2% | 74.9% | 13,879 | 100% | 0.02 |
+
+The teacher's trace: the bundled AI's moves match the teacher's 52% of the time (CC10, which never
+saw it: 51%; the imitation AI: 72%), but it still hits the ball within 5 px of the teacher's chosen
+spot 97% of the time (that spot is also simply the correct one).
+
 #### Train the AI to aim (imitation)
 
 ```

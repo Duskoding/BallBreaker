@@ -67,8 +67,9 @@ public final class GeneticTrainer {
             }
         }
         int genes = NetworkFactory.weightCount(ga.hiddenNeurons, ga.inputSet, game);
-        // RAW_TARGET is not BASIC plus extras: all its inputs start random.
+        // The raw sets are not BASIC plus extras: all their inputs start random.
         int[] extraInputWeights = ga.zeroExtraInputWeights && ga.inputSet != InputSet.RAW_TARGET
+                && ga.inputSet != InputSet.RAW_LINE
                 ? NetworkFactory.weightsFromInputs(NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game),
                         NetworkFactory.INPUTS)
                 : new int[0];
