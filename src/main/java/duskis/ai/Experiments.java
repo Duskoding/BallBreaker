@@ -110,6 +110,8 @@ public final class Experiments {
             case "noise" -> ga.actionNoise = Double.parseDouble(value);
             case "teacher" -> ga.teacherWeight = Double.parseDouble(value);
             case "landingFade" -> ga.landingFadeGenerations = Integer.parseInt(value);
+            case "accelGens" -> ga.earlyAccelGenerations = Integer.parseInt(value);
+            case "earlyAccel" -> ga.earlyAccel = Double.parseDouble(value);
             case "fadeTo" -> ga.landingFadeToStraightLine = value.equals("line");
             case "teacherFade" -> ga.teacherFadeGenerations = Integer.parseInt(value);
             case "landingDropout" -> ga.landingDropout = Double.parseDouble(value);

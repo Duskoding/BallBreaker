@@ -84,6 +84,8 @@ public final class GeneticTrainer {
             }
         }
 
+        // The game's own paddle acceleration; an early curriculum may change it for a while.
+        final double finalAccel = game.paddleAcceleration;
         List<GenerationStats> history = new ArrayList<>();
         ExecutorService pool = Executors.newFixedThreadPool(ga.threads);
         // Neuroph networks and engines aren't thread-safe, so every worker thread gets its own.
@@ -92,6 +94,7 @@ public final class GeneticTrainer {
             for (int gen = 1; gen <= ga.generations; gen++) {
                 currentTeacherWeight = teacherWeightFor(gen);
                 currentLandingBlend = landingBlendFor(gen);
+                game.paddleAcceleration = gen <= ga.earlyAccelGenerations ? ga.earlyAccel : finalAccel;
                 Stage stage = gen <= ga.drillGenerations ? Stage.CATCH_DRILLS
                         : gen <= ga.drillGenerations + ga.aimDrillGenerations ? Stage.AIM_DRILLS : Stage.GAMES;
                 long[] seeds = randomSeeds(stage == Stage.CATCH_DRILLS ? ga.drillsPerNetwork
@@ -114,6 +117,7 @@ public final class GeneticTrainer {
                             nextIsCatchDrills ? frozenWeights : null);
                 }
             }
+            game.paddleAcceleration = finalAccel;
             return pickChampion(history, pool, workers);
         } finally {
             pool.shutdown();
@@ -314,8 +318,8 @@ public final class GeneticTrainer {
         private final FitnessEvaluator evaluator = new FitnessEvaluator(engine, ga.rules);
         private final CatchDrill drill = new CatchDrill(engine);
         private final AimDrill aimDrill = new AimDrill(engine);
-        private final FitnessEvaluator noTargetEvaluator = new FitnessEvaluator(
-                new BrickBreakerEngine(withoutTargets(game)), ga.rules);
+        private final BrickBreakerEngine noTargetEvaluatorEngine = new BrickBreakerEngine(withoutTargets(game));
+        private final FitnessEvaluator noTargetEvaluator = new FitnessEvaluator(noTargetEvaluatorEngine, ga.rules);
 
         /** The network, or the network with random moves mixed in when actionNoise is on. */
         private Controller player(long seed) {
@@ -343,6 +347,8 @@ public final class GeneticTrainer {
 
         Score evaluate(double[] genome, long[] seeds, Stage stage, long[] mixedDrills) {
             network.setWeights(genome);
+            // The no-target engine plays on a copy of the game settings: keep its paddle in step.
+            noTargetEvaluatorEngine.config().paddleAcceleration = game.paddleAcceleration;
             List<Evaluation> games = new ArrayList<>(seeds.length);
             for (int i = 0; i < seeds.length; i++) {
                 long seed = seeds[i];

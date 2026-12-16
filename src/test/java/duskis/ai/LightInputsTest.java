@@ -64,4 +64,20 @@ class LightInputsTest {
         assertEquals(0, in[5], 0, "paddle at rest");
         assertEquals(8, InputSet.RAW_TARGET.labels(config).length);
     }
+
+    @Test
+    void earlyPaddleAccelerationIsRestoredAfterTraining() {
+        GameConfig game = new GameConfig();
+        GaConfig ga = new GaConfig();
+        ga.populationSize = 6;
+        ga.generations = 2;
+        ga.gamesPerNetwork = 1;
+        ga.validationGames = 1;
+        ga.threads = 1;
+        ga.saveBestTo = null;
+        ga.earlyAccelGenerations = 1;
+        ga.earlyAccel = 0;
+        new GeneticTrainer(ga, game).train(stats -> { });
+        assertEquals(new GameConfig().paddleAcceleration, game.paddleAcceleration, 0);
+    }
 }

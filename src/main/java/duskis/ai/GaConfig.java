@@ -79,6 +79,13 @@ public final class GaConfig {
      */
     public int landingFadeGenerations = 0;
     /**
+     * Curriculum for the paddle: for the first earlyAccelGenerations generations the paddle's
+     * acceleration is earlyAccel (e.g. 0 = full speed at once, which is easier to discover), then
+     * the game's own setting. 0 generations = off.
+     */
+    public int earlyAccelGenerations = 0;
+    public double earlyAccel = 0;
+    /**
      * Fade the landing input into a straight-line guess ({@link NeuralController#straightLineX})
      * instead of the ball's x.
      */
