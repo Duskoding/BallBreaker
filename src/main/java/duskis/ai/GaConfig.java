@@ -70,6 +70,19 @@ public final class GaConfig {
      * current x instead), so networks learn to cope without the engine's prediction.
      */
     public double landingDropout = 0;
+    /**
+     * Fade the "landing x" input out over this many generations: in generation g it is a mix of
+     * the engine's prediction and the ball's current x, (g - 1) / landingFadeGenerations of the
+     * way to the ball's x; after that it is only the ball's x, and the final pick is made that way
+     * too. Lets a network trained with the prediction learn, step by step, to manage without it.
+     * 0 = off.
+     */
+    public int landingFadeGenerations = 0;
+    /**
+     * Fade the landing input into a straight-line guess ({@link NeuralController#straightLineX})
+     * instead of the ball's x.
+     */
+    public boolean landingFadeToStraightLine = false;
     /** At the end, each generation's champion plays this many new games; the best average is saved. */
     public int validationGames = 100;
 

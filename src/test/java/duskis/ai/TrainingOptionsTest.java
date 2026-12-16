@@ -67,7 +67,8 @@ class TrainingOptionsTest {
         assertEquals(6 + config.brickColumns, InputSet.BRICK_COLUMNS.size(config));
         assertEquals(7 + config.brickColumns, InputSet.HITS_AND_COLUMNS.size(config));
         for (InputSet set : InputSet.values()) {
-            assertEquals(set, InputSet.forInputCount(set.size(config), config));
+            // Some sets share an input count; a network's label says which one it was built for.
+            assertEquals(set, InputSet.forNetwork(NetworkFactory.create(4, set, config), config));
         }
     }
 

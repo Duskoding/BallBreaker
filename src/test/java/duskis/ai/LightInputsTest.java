@@ -1,0 +1,67 @@
+package duskis.ai;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import duskis.engine.Ball;
+import duskis.engine.BrickBreakerEngine;
+import duskis.engine.GameConfig;
+import org.junit.jupiter.api.Test;
+import org.neuroph.core.NeuralNetwork;
+
+class LightInputsTest {
+    private final GameConfig config = new GameConfig();
+
+    @Test
+    void networksRememberTheirInputSet() {
+        // RAW_TARGET and TARGET both have 8 inputs: the label tells them apart.
+        NeuralNetwork<?> raw = NetworkFactory.create(6, InputSet.RAW_TARGET, config);
+        assertEquals(InputSet.TARGET.size(config), raw.getInputsCount());
+        assertEquals(InputSet.RAW_TARGET, InputSet.forNetwork(raw, config));
+        NeuralNetwork<?> line = NetworkFactory.create(6, InputSet.TARGET_LINE, config);
+        assertEquals(InputSet.TARGET_LINE, InputSet.forNetwork(line, config));
+        // An unlabelled network falls back to the first set with its input count.
+        line.setLabel(null);
+        assertEquals(InputSet.TARGET_LANDING, InputSet.forNetwork(line, config));
+    }
+
+    @Test
+    void straightLineGuessMatchesTheLandingWhenNoWallIsInTheWay() {
+        BrickBreakerEngine game = new BrickBreakerEngine(config);
+        game.reset(3);
+        Ball ball = game.ball();
+        ball.x = config.width / 2;
+        ball.y = config.height / 2;
+        ball.vx = 30;
+        ball.vy = 400;
+        assertEquals(game.predictLandingX() / config.width, NeuralController.straightLineX(game), 1e-9);
+        double[] in = new double[InputSet.TARGET_LINE.size(config)];
+        InputSet.TARGET_LINE.fill(game, in);
+        assertEquals(NeuralController.straightLineX(game), in[InputSet.TARGET_LINE.landingIndex(config)], 0);
+    }
+
+    @Test
+    void straightLineGuessIgnoresTheWalls() {
+        BrickBreakerEngine game = new BrickBreakerEngine(config);
+        game.reset(3);
+        Ball ball = game.ball();
+        ball.x = config.width - 50;
+        ball.y = config.height / 2;
+        ball.vx = 400;
+        ball.vy = 400;
+        // Heading off the right side: the guess is past the wall, the real landing bounced back.
+        assertEquals(true, NeuralController.straightLineX(game) > 1);
+        assertEquals(true, game.predictLandingX() < config.width);
+    }
+
+    @Test
+    void rawInputsAreGameState() {
+        BrickBreakerEngine game = new BrickBreakerEngine(config);
+        game.reset(5);
+        double[] in = new double[InputSet.RAW_TARGET.size(config)];
+        InputSet.RAW_TARGET.fill(game, in);
+        assertEquals(game.ball().x / config.width, in[0], 0);
+        assertEquals(game.paddle().x / config.width, in[4], 0);
+        assertEquals(0, in[5], 0, "paddle at rest");
+        assertEquals(8, InputSet.RAW_TARGET.labels(config).length);
+    }
+}

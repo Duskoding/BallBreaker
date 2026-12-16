@@ -57,11 +57,12 @@ public final class GeneticTrainer {
             ga.hiddenNeurons = Math.max(ga.hiddenNeurons, startHidden);
             // Nor drop its inputs: if it sees more than this run's input set, use its input set.
             if (startNetwork.getInputsCount() > ga.inputSet.size(game)) {
-                ga.inputSet = InputSet.forInputCount(startNetwork.getInputsCount(), game);
+                ga.inputSet = InputSet.forNetwork(startNetwork, game);
             }
         }
         int genes = NetworkFactory.weightCount(ga.hiddenNeurons, ga.inputSet, game);
-        int[] extraInputWeights = ga.zeroExtraInputWeights
+        // RAW_TARGET is not BASIC plus extras: all its inputs start random.
+        int[] extraInputWeights = ga.zeroExtraInputWeights && ga.inputSet != InputSet.RAW_TARGET
                 ? NetworkFactory.weightsFromInputs(NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game),
                         NetworkFactory.INPUTS)
                 : new int[0];
@@ -90,6 +91,7 @@ public final class GeneticTrainer {
         try {
             for (int gen = 1; gen <= ga.generations; gen++) {
                 currentTeacherWeight = teacherWeightFor(gen);
+                currentLandingBlend = landingBlendFor(gen);
                 Stage stage = gen <= ga.drillGenerations ? Stage.CATCH_DRILLS
                         : gen <= ga.drillGenerations + ga.aimDrillGenerations ? Stage.AIM_DRILLS : Stage.GAMES;
                 long[] seeds = randomSeeds(stage == Stage.CATCH_DRILLS ? ga.drillsPerNetwork
@@ -135,6 +137,10 @@ public final class GeneticTrainer {
     private TrainingResult pickChampion(List<GenerationStats> history, ExecutorService pool,
                                         ThreadLocal<Worker> workers) {
         long[] seeds = randomSeeds(ga.validationGames);
+        if (ga.landingFadeGenerations > 0) {
+            // The point of a fade is to end up without the landing input: pick on that.
+            currentLandingBlend = 1;
+        }
         long[] mixedDrills = randomSeeds(ga.mixedDrillsPerNetwork > 0 ? ga.validationGames : 0);
         double[][] candidates = history.stream().map(GenerationStats::bestWeights).toArray(double[][]::new);
         Score[] scores = evaluateAll(candidates, seeds, Stage.GAMES, mixedDrills, pool, workers);
@@ -260,6 +266,10 @@ public final class GeneticTrainer {
     public static NeuralNetwork<?> toNetwork(double[] genome, GaConfig ga, GameConfig game) {
         NeuralNetwork<?> network = NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game);
         network.setWeights(genome);
+        if (ga.landingFadeGenerations > 0 && ga.inputSet.hasRealLanding()) {
+            // Faded out: the network now expects the stand-in in that slot, not the prediction.
+            network.setLabel((ga.landingFadeToStraightLine ? InputSet.TARGET_LINE : InputSet.TARGET_BALL_X).name());
+        }
         return network;
     }
 
@@ -277,6 +287,15 @@ public final class GeneticTrainer {
     /** One per thread: a reusable network, controller and engine. */
     /** Teacher bonus weight in effect this generation (read by the worker threads). */
     private volatile double currentTeacherWeight;
+    /** How far the landing input is faded out this generation (read by the worker threads). */
+    private volatile double currentLandingBlend;
+
+    private double landingBlendFor(int gen) {
+        if (ga.landingFadeGenerations <= 0) {
+            return 0;
+        }
+        return Math.min(1, (gen - 1) / (double) ga.landingFadeGenerations);
+    }
 
     private double teacherWeightFor(int gen) {
         if (ga.teacherWeight <= 0) {
@@ -305,8 +324,10 @@ public final class GeneticTrainer {
 
         /** One training game, with landing dropout and the teacher bonus when they are on. */
         private Evaluation playGame(int i, long seed) {
-            controller.setHideLanding(ga.landingDropout > 0
-                    && new Random(seed ^ 0x5DEECE66DL).nextDouble() < ga.landingDropout);
+            boolean dropped = ga.landingDropout > 0
+                    && new Random(seed ^ 0x5DEECE66DL).nextDouble() < ga.landingDropout;
+            controller.setLandingBlend(dropped ? 1 : currentLandingBlend);
+            controller.setFadeToStraightLine(ga.landingFadeToStraightLine);
             double weight = currentTeacherWeight;
             Controller p = player(seed);
             TeacherAgreement watched = weight > 0 ? new TeacherAgreement(p) : null;
@@ -352,14 +373,20 @@ public final class GeneticTrainer {
      */
     public static void main(String[] args) {
         GaConfig ga = new GaConfig();
+        GameConfig game = new GameConfig();
         // Positional: population, generations, games per network. Or key=value settings,
-        // the same keys as Experiments (e.g. drillGens=30 stop=20 seed=7).
+        // the same keys as Experiments (e.g. drillGens=30 stop=20 seed=7), plus accel (the
+        // paddle's acceleration; 0 = full speed at once) and out (where to save).
         int position = 0;
         for (String arg : args) {
             if (arg.contains("=")) {
                 String[] kv = arg.split("=", 2);
                 if (kv[0].equals("seed")) {
                     ga.seed = Long.parseLong(kv[1]);
+                } else if (kv[0].equals("accel")) {
+                    game.paddleAcceleration = Double.parseDouble(kv[1]);
+                } else if (kv[0].equals("out")) {
+                    ga.saveBestTo = kv[1];
                 } else {
                     Experiments.apply(ga, kv[0], kv[1]);
                 }
@@ -372,12 +399,12 @@ public final class GeneticTrainer {
                 default -> ga.gamesPerNetwork = value;
             }
         }
-        GameConfig game = new GameConfig();
         System.out.printf(Locale.ROOT,
                 "Training %d networks x %d generations, %d games each (%d hidden neurons, %d weights, %d threads)%n",
                 ga.populationSize, ga.generations, ga.gamesPerNetwork, ga.hiddenNeurons,
                 NetworkFactory.weightCount(ga.hiddenNeurons, ga.inputSet, game), ga.threads);
-        System.out.println("Inputs: " + ga.inputSet + " | rules: " + ga.rules
+        System.out.println("Inputs: " + ga.inputSet + " | paddle acceleration " + game.paddleAcceleration
+                + " | rules: " + ga.rules
                 + (ga.startFrom != null ? " | starting from " + ga.startFrom : "")
                 + (ga.noTargetGames > 0 ? " | " + ga.noTargetGames + " of every " + ga.gamesPerNetwork
                 + " games without target bricks" : "")

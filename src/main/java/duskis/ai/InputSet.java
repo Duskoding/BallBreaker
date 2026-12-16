@@ -50,7 +50,23 @@ public enum InputSet {
      * on the same scale (1 = 60 degrees). When the two angles match as the ball lands, the shot
      * goes at the target.
      */
-    PADDLE_TARGET_ANGLES(4);
+    PADDLE_TARGET_ANGLES(4),
+    /**
+     * Only raw game state, nothing worked out for the network: ball x, ball y, ball vx, ball vy,
+     * paddle x, paddle velocity, target x, target y. (No paddle y: it never changes.) Has the same
+     * count as TARGET, so networks with it carry the set's name as their label.
+     */
+    RAW_TARGET(true),
+    /**
+     * TARGET plus a light hint in the landing slot: where the ball would reach the paddle's height
+     * in a straight line, ignoring the side walls ({@link NeuralController#straightLineX}). The
+     * network works out wall bounces itself. Networks faded from TARGET_LANDING end up here.
+     */
+    TARGET_LINE(false, false, true, true, false),
+    /** TARGET with the ball's x repeated in the landing slot (a TARGET_LANDING network with the hint faded out). */
+    TARGET_BALL_X(false, false, true, true, false);
+
+    private static final int RAW_COUNT = 8;
 
     private static final int BASIC_COUNT = 6;
 
@@ -69,6 +85,20 @@ public enum InputSet {
         this.landing = landing;
         this.motion = motion;
         this.angleInputs = 0;
+        this.raw = false;
+    }
+
+    /** Whether this is {@link #RAW_TARGET}'s layout. */
+    private final boolean raw;
+
+    InputSet(boolean raw) {
+        this.hits = false;
+        this.columns = false;
+        this.target = false;
+        this.landing = false;
+        this.motion = false;
+        this.angleInputs = 0;
+        this.raw = raw;
     }
 
     InputSet(int angleInputs) {
@@ -78,6 +108,12 @@ public enum InputSet {
         this.landing = false;
         this.motion = false;
         this.angleInputs = angleInputs;
+        this.raw = false;
+    }
+
+    /** Whether this set's landing slot holds the engine's real prediction. */
+    public boolean hasRealLanding() {
+        return landing && this != TARGET_LINE && this != TARGET_BALL_X;
     }
 
     /** Position of the "landing x" input, or -1 if this set has none. */
@@ -89,11 +125,28 @@ public enum InputSet {
     }
 
     public int size(GameConfig config) {
+        if (raw) {
+            return RAW_COUNT;
+        }
         if (angleInputs > 0) {
             return angleInputs;
         }
         return BASIC_COUNT + (hits ? 1 : 0) + (columns ? config.brickColumns : 0) + (target ? 2 : 0)
                 + (landing ? 1 : 0) + (motion ? 1 : 0);
+    }
+
+    /**
+     * The input set a network was built for: the one named by its label (networks made by
+     * {@link NetworkFactory} carry it), or else the first set with as many inputs as it has.
+     */
+    public static InputSet forNetwork(org.neuroph.core.NeuralNetwork<?> network, GameConfig config) {
+        String label = network.getLabel();
+        for (InputSet set : values()) {
+            if (set.name().equals(label) && set.size(config) == network.getInputsCount()) {
+                return set;
+            }
+        }
+        return forInputCount(network.getInputsCount(), config);
     }
 
     /** The input set a network with this many inputs was built for. */
@@ -109,6 +162,10 @@ public enum InputSet {
     /** A short name for each input, in the same order as {@link #fill}. */
     public String[] labels(GameConfig config) {
         String[] out = new String[size(config)];
+        if (raw) {
+            return new String[] {"ball x", "ball y", "ball vx", "ball vy", "paddle x", "paddle speed",
+                "target x", "target y"};
+        }
         if (angleInputs > 0) {
             out[0] = "ball x";
             out[1] = "paddle x";
@@ -138,7 +195,7 @@ public enum InputSet {
             out[i++] = "target y";
         }
         if (landing) {
-            out[i++] = "landing x";
+            out[i++] = this == TARGET_LINE ? "straight-line x" : this == TARGET_BALL_X ? "ball x (again)" : "landing x";
         }
         if (motion) {
             out[i++] = "paddle speed";
@@ -148,6 +205,10 @@ public enum InputSet {
 
     /** Fill {@code out} (length {@link #size}) with this step's inputs, each scaled to about -1..1. */
     public void fill(BrickBreakerEngine game, double[] out) {
+        if (raw) {
+            fillRaw(game, out);
+            return;
+        }
         if (angleInputs > 0) {
             fillAngles(game, out);
             return;
@@ -176,7 +237,9 @@ public enum InputSet {
             out[i++] = t == null ? 0 : (t.y + t.height / 2) / c.height;
         }
         if (landing) {
-            out[i++] = game.predictLandingX() / c.width;
+            out[i++] = this == TARGET_LINE ? NeuralController.straightLineX(game)
+                    : this == TARGET_BALL_X ? ball.x / c.width
+                    : game.predictLandingX() / c.width;
         }
         if (motion) {
             out[i++] = game.paddleVelocity() / c.paddleSpeed;
@@ -226,5 +289,19 @@ public enum InputSet {
             }
         }
         return best;
+    }
+
+    private static void fillRaw(BrickBreakerEngine game, double[] out) {
+        GameConfig c = game.config();
+        Ball ball = game.ball();
+        out[0] = ball.x / c.width;
+        out[1] = ball.y / c.height;
+        out[2] = ball.vx / c.ballSpeed;
+        out[3] = ball.vy / c.ballSpeed;
+        out[4] = game.paddle().x / c.width;
+        out[5] = game.paddleVelocity() / c.paddleSpeed;
+        Brick t = game.target() != null ? game.target() : nearestReachableBrick(game);
+        out[6] = t == null ? 0 : (t.x + t.width / 2) / c.width;
+        out[7] = t == null ? 0 : (t.y + t.height / 2) / c.height;
     }
 }

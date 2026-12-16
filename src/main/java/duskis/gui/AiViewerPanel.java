@@ -128,7 +128,7 @@ public final class AiViewerPanel extends JPanel {
         network = choice.network();
         source = choice.source();
         ai = new NeuralController(network);
-        inputSet = InputSet.forInputCount(network.getInputsCount(), engine.config());
+        inputSet = InputSet.forNetwork(network, engine.config());
         inputLabels = inputSet.labels(engine.config());
         System.out.println("AI viewer: playing " + source);
     }
