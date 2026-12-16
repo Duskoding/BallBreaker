@@ -59,6 +59,18 @@ public enum InputSet {
      */
     BALL_PADDLE_TARGET(3, false),
     /**
+     * 3 inputs for aiming: ball x, the paddle's bounce angle at the ball, and the angle to the
+     * target. Paddle x isn't given: what matters about it is the bounce angle. Moving until the two
+     * angles match aims the shot at the target.
+     */
+    BALL_TWO_ANGLES(3, true, false),
+    /**
+     * The teacher's 3 inputs: ball x, paddle x, and the angle from the middle of the paddle's top
+     * to the ball (0 = straight above, +/-1 = level with the paddle, to the right/left). With the
+     * two x values, the angle also tells how high the ball is.
+     */
+    PADDLE_TO_BALL(3),
+    /**
      * Only raw game state, nothing worked out for the network: ball x, ball y, ball vx, ball vy,
      * paddle x, paddle velocity, target x, target y. (No paddle y: it never changes.) Has the same
      * count as TARGET, so networks with it carry the set's name as their label.
@@ -86,6 +98,10 @@ public enum InputSet {
     private final int angleInputs;
     /** For angle-only sets: whether the paddle's bounce angle at the ball is one of the inputs. */
     private final boolean bounceAngle;
+    /** For angle-only sets: whether paddle x is one of the inputs. */
+    private final boolean paddleX;
+    /** For the teacher's set: the angle from the paddle to the ball. */
+    private final boolean paddleToBall;
 
     InputSet(boolean hits, boolean columns, boolean target, boolean landing, boolean motion) {
         this.hits = hits;
@@ -95,6 +111,8 @@ public enum InputSet {
         this.motion = motion;
         this.angleInputs = 0;
         this.bounceAngle = false;
+        this.paddleX = false;
+        this.paddleToBall = false;
         this.raw = false;
     }
 
@@ -109,10 +127,30 @@ public enum InputSet {
         this.motion = false;
         this.angleInputs = 0;
         this.bounceAngle = false;
+        this.paddleX = false;
+        this.paddleToBall = false;
         this.raw = raw;
     }
 
     InputSet(int angleInputs, boolean bounceAngle) {
+        this(angleInputs, bounceAngle, true);
+    }
+
+    /** The teacher's set: ball x, paddle x, angle from the paddle to the ball. */
+    InputSet(int angleInputs) {
+        this.hits = false;
+        this.columns = false;
+        this.target = false;
+        this.landing = false;
+        this.motion = false;
+        this.angleInputs = angleInputs;
+        this.bounceAngle = false;
+        this.paddleX = true;
+        this.paddleToBall = true;
+        this.raw = false;
+    }
+
+    InputSet(int angleInputs, boolean bounceAngle, boolean paddleX) {
         this.hits = false;
         this.columns = false;
         this.target = false;
@@ -120,6 +158,8 @@ public enum InputSet {
         this.motion = false;
         this.angleInputs = angleInputs;
         this.bounceAngle = bounceAngle;
+        this.paddleX = paddleX;
+        this.paddleToBall = false;
         this.raw = false;
     }
 
@@ -179,13 +219,19 @@ public enum InputSet {
                 "target x", "target y"};
         }
         if (angleInputs > 0) {
-            out[0] = "ball x";
-            out[1] = "paddle x";
-            if (bounceAngle) {
-                out[2] = "paddle angle";
+            int i = 0;
+            out[i++] = "ball x";
+            if (paddleX) {
+                out[i++] = "paddle x";
             }
-            if (angleInputs > 3 || !bounceAngle) {
-                out[angleInputs - 1] = "target angle";
+            if (bounceAngle) {
+                out[i++] = "paddle angle";
+            }
+            if (paddleToBall) {
+                out[i++] = "angle to ball";
+            }
+            if (i < angleInputs) {
+                out[i] = "target angle";
             }
             return out;
         }
@@ -267,7 +313,14 @@ public enum InputSet {
         double maxAngle = Math.toRadians(c.maxBounceAngleDegrees);
         int i = 0;
         out[i++] = ball.x / c.width;
-        out[i++] = paddle.x / c.width;
+        if (paddleX) {
+            out[i++] = paddle.x / c.width;
+        }
+        if (paddleToBall) {
+            double dx = ball.x - paddle.x;
+            double dy = paddle.y - ball.y;
+            out[i++] = Math.atan2(dx, dy) / (Math.PI / 2);
+        }
         if (bounceAngle) {
             // Bounce angle the paddle would give a ball at this x, as a share of the maximum.
             out[i++] = Paddle.bounceAngle(paddle.hitOffset(ball.x), maxAngle) / maxAngle;

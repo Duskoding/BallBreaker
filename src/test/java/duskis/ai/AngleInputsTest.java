@@ -95,4 +95,23 @@ class AngleInputsTest {
         loaded.setLabel(null);
         assertEquals(InputSet.PADDLE_ANGLE, InputSet.forNetwork(loaded, config));
     }
+
+    @Test
+    void teachersAngleFromPaddleToBall() {
+        BrickBreakerEngine game = new BrickBreakerEngine();
+        double[] in = new double[3];
+        Paddle p = game.paddle();
+        Ball ball = game.ball();
+        ball.x = p.x;
+        ball.y = p.y - 200;
+        InputSet.PADDLE_TO_BALL.fill(game, in);
+        assertEquals(0, in[2], 1e-9, "straight above");
+        ball.x = p.x + 200;
+        InputSet.PADDLE_TO_BALL.fill(game, in);
+        assertEquals(0.5, in[2], 1e-9, "45 degrees to the right");
+        ball.y = p.y - 20;
+        InputSet.PADDLE_TO_BALL.fill(game, in);
+        assertTrue(in[2] > 0.9, "low and to the right: nearly level");
+        assertEquals("angle to ball", InputSet.PADDLE_TO_BALL.labels(config)[2]);
+    }
 }
