@@ -127,6 +127,11 @@ public final class ImitationTrainer {
 
     /** Play {@code games} test games with target bricks (the same games every time). */
     public static Test test(Controller player, GameConfig config, int games) {
+        return testFrom(player, config, games, TEST_SEED_BASE);
+    }
+
+    /** Like {@link #test}, on the games seeded {@code seedBase}, {@code seedBase + 1}, ... */
+    public static Test testFrom(Controller player, GameConfig config, int games, long seedBase) {
         BrickBreakerEngine game = new BrickBreakerEngine(config);
         double score = 0;
         double targets = 0;
@@ -136,7 +141,7 @@ public final class ImitationTrainer {
         double wins = 0;
         double misses = 0;
         for (int g = 0; g < games; g++) {
-            game.reset(TEST_SEED_BASE + g);
+            game.reset(seedBase + g);
             player.onNewGame();
             while (!game.isOver() && game.stepCount() < MAX_STEPS) {
                 game.step(player.decide(game));

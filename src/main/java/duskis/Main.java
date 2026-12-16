@@ -117,7 +117,7 @@ public class Main {
             if (trained.isFile()) {
                 try {
                     NeuralNetwork<?> n = NeuralNetwork.createFromFile(trained);
-                    InputSet.forInputCount(n.getInputsCount(), config);
+                    InputSet.forNetwork(n, config);
                     choices.add(new AiViewerPanel.Choice("best.nnet (your last training run)", n));
                 } catch (RuntimeException e) {
                     System.err.println("Skipping " + trained.getAbsolutePath() + ": " + e.getMessage());

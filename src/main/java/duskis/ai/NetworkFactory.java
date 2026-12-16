@@ -27,10 +27,9 @@ public final class NetworkFactory {
         return create(hiddenNeurons, INPUTS);
     }
 
+    /** A new network for this input set, labelled with the set's name (see {@link InputSet#forNetwork}). */
     public static NeuralNetwork<?> create(int hiddenNeurons, InputSet inputs, GameConfig config) {
         NeuralNetwork<?> network = create(hiddenNeurons, inputs.size(config));
-        // Saved with the network, so a loaded network knows its inputs even when two sets have the
-        // same number of them.
         network.setLabel(inputs.name());
         return network;
     }

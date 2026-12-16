@@ -68,6 +68,7 @@ class TrainingOptionsTest {
         assertEquals(7 + config.brickColumns, InputSet.HITS_AND_COLUMNS.size(config));
         // Two sets can have the same number of inputs, so networks carry their set's name.
         for (InputSet set : InputSet.values()) {
+            // Some sets share an input count; a network's label says which one it was built for.
             assertEquals(set, InputSet.forNetwork(NetworkFactory.create(4, set, config), config));
         }
     }
