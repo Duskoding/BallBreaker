@@ -65,6 +65,9 @@ public final class AiViewerPanel extends JPanel {
     private final BrickBreakerEngine engine;
     private final List<Choice> choices;
     private int choiceIndex;
+    /** Frames left to show the "now playing" banner after L switches networks. */
+    private int switchBannerFrames;
+    private static final int SWITCH_BANNER_FRAMES = 120;
     private NeuralController ai;
     private NeuralNetwork<?> network;
     private String source;
@@ -134,6 +137,9 @@ public final class AiViewerPanel extends JPanel {
     }
 
     private void frame() {
+        if (switchBannerFrames > 0) {
+            switchBannerFrames--;
+        }
         if (engine.isOver()) {
             if (autoRestart && ++framesSinceOver >= AUTO_RESTART_FRAMES) {
                 newGame();
@@ -243,6 +249,9 @@ public final class AiViewerPanel extends JPanel {
             g2.drawString(warn, (gameWidth - g2.getFontMetrics().stringWidth(warn)) / 2, gameHeight / 2 + 110);
             g2.drawString(hint, (gameWidth - g2.getFontMetrics().stringWidth(hint)) / 2, gameHeight / 2 + 132);
         }
+        if (switchBannerFrames > 0) {
+            drawSwitchBanner(g2);
+        }
         if (message != null) {
             g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 22));
             FontMetrics fm = g2.getFontMetrics();
@@ -251,17 +260,44 @@ public final class AiViewerPanel extends JPanel {
         }
     }
 
+    /** Which network this is, e.g. "AI 2/8: peeled ...", or "AI: name" when there is only one. */
+    private String networkTitle() {
+        return choices.size() > 1 ? "AI " + (choiceIndex + 1) + "/" + choices.size() + ": " + source : "AI: " + source;
+    }
+
+    /** "Now playing" across the game for a moment after L, so a switch can't be missed. */
+    private void drawSwitchBanner(Graphics2D g2) {
+        String line1 = "Now playing network " + (choiceIndex + 1) + " of " + choices.size() + "  (L for the next)";
+        Font big = new Font(Font.SANS_SERIF, Font.BOLD, 20);
+        Font name = fitFont(g2, source, Font.BOLD, 22, gameWidth - 60);
+        int boxH = 76;
+        int boxY = gameHeight / 2 - 70;
+        g2.setColor(new Color(0, 0, 0, 170));
+        g2.fillRoundRect(20, boxY, gameWidth - 40, boxH, 14, 14);
+        g2.setFont(big);
+        g2.setColor(Color.LIGHT_GRAY);
+        g2.drawString(line1, (gameWidth - g2.getFontMetrics().stringWidth(line1)) / 2, boxY + 28);
+        g2.setFont(name);
+        g2.setColor(Color.WHITE);
+        g2.drawString(source, (gameWidth - g2.getFontMetrics().stringWidth(source)) / 2, boxY + 60);
+    }
+
+    /** The largest font (from {@code size} down to 10) in which {@code text} fits {@code width}. */
+    private static Font fitFont(Graphics2D g2, String text, int style, int size, int width) {
+        Font font = new Font(Font.SANS_SERIF, style, size);
+        while (size > 10 && g2.getFontMetrics(font).stringWidth(text) > width) {
+            size--;
+            font = new Font(Font.SANS_SERIF, style, size);
+        }
+        return font;
+    }
+
     private void drawStats(Graphics2D g2) {
         int x = 16;
-        g2.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
+        String title = networkTitle();
+        g2.setFont(fitFont(g2, title, Font.BOLD, 15, NET_WIDTH - 2 * x));
         g2.setColor(Color.WHITE);
-        g2.drawString("AI: " + source, x, 24);
-        if (choices.size() > 1) {
-            int after = x + g2.getFontMetrics().stringWidth("AI: " + source) + 6;
-            g2.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-            g2.setColor(DIM);
-            g2.drawString("(" + (choiceIndex + 1) + "/" + choices.size() + ", L to switch)", after, 24);
-        }
+        g2.drawString(title, x, 24);
 
         g2.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
         g2.setColor(TEXT);
@@ -450,6 +486,7 @@ public final class AiViewerPanel extends JPanel {
                 case KeyEvent.VK_L -> {
                     if (choices.size() > 1) {
                         use((choiceIndex + 1) % choices.size());
+                        switchBannerFrames = SWITCH_BANNER_FRAMES;
                         gamesFinished = 0;
                         wins = 0;
                         totalScore = 0;

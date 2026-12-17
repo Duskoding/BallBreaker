@@ -111,6 +111,7 @@ public final class Experiments {
             case "teacher" -> ga.teacherWeight = Double.parseDouble(value);
             case "landingFade" -> ga.landingFadeGenerations = Integer.parseInt(value);
             case "accelGens" -> ga.earlyAccelGenerations = Integer.parseInt(value);
+            case "mixWith" -> ga.mixWith = value;
             case "earlyAccel" -> ga.earlyAccel = Double.parseDouble(value);
             case "fadeTo" -> ga.landingFadeToStraightLine = value.equals("line");
             case "teacherFade" -> ga.teacherFadeGenerations = Integer.parseInt(value);

@@ -88,9 +88,16 @@ public enum InputSet {
      */
     TARGET_LINE(false, false, true, true, false),
     /** TARGET with the ball's x repeated in the landing slot (a TARGET_LANDING network with the hint faded out). */
-    TARGET_BALL_X(false, false, true, true, false);
+    TARGET_BALL_X(false, false, true, true, false),
+    /**
+     * RAW_TARGET plus the straight-line guess: ball x, ball y, ball vx, ball vy, paddle x,
+     * paddle speed, target x, target y, straight-line x. Only game state and one light hint.
+     */
+    RAW_LINE(true);
 
     private static final int RAW_COUNT = 8;
+    /** Number of stand-in hints a raw set adds after its 8 inputs. */
+    private static final int RAW_LINE_EXTRA = 1;
 
     private static final int BASIC_COUNT = 6;
 
@@ -189,7 +196,7 @@ public enum InputSet {
 
     public int size(GameConfig config) {
         if (raw) {
-            return RAW_COUNT;
+            return RAW_COUNT + (this == RAW_LINE ? RAW_LINE_EXTRA : 0);
         }
         if (angleInputs > 0) {
             return angleInputs;
@@ -226,8 +233,9 @@ public enum InputSet {
     public String[] labels(GameConfig config) {
         String[] out = new String[size(config)];
         if (raw) {
-            return new String[] {"ball x", "ball y", "ball vx", "ball vy", "paddle x", "paddle speed",
-                "target x", "target y"};
+            String[] names = {"ball x", "ball y", "ball vx", "ball vy", "paddle x", "paddle vx",
+                "target x", "target y", "line x"};
+            return java.util.Arrays.copyOf(names, size(config));
         }
         if (angleInputs > 0) {
             int i = 0;
@@ -269,10 +277,10 @@ public enum InputSet {
             out[i++] = "target y";
         }
         if (landing) {
-            out[i++] = this == TARGET_LINE ? "straight-line x" : this == TARGET_BALL_X ? "ball x (again)" : "landing x";
+            out[i++] = this == TARGET_LINE ? "line x" : this == TARGET_BALL_X ? "ball x (again)" : "landing x";
         }
         if (motion) {
-            out[i++] = "paddle speed";
+            out[i++] = "paddle vx";
         }
         return out;
     }
@@ -281,6 +289,9 @@ public enum InputSet {
     public void fill(BrickBreakerEngine game, double[] out) {
         if (raw) {
             fillRaw(game, out);
+            if (this == RAW_LINE) {
+                out[RAW_COUNT] = NeuralController.straightLineX(game);
+            }
             return;
         }
         if (angleInputs > 0) {
