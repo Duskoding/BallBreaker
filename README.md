@@ -94,7 +94,7 @@ beyond one angle. Trained by the **genetic algorithm only**: no teacher, no land
 ./gradlew run
 ```
 
-On this branch (`temp-view`) a plain run, or pressing Run on `duskis.Main` in your IDE, opens
+A plain run, or pressing Run on `duskis.Main` in your IDE, opens
 the **AI viewer**: the trained AI plays by itself (see below). To play yourself:
 
 ```
