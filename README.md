@@ -112,8 +112,15 @@ Other modes:
 - `./gradlew view`: **AI viewer**. Watch the trained AI play with its network drawn live
   beside the game: every input (with its current value), hidden neuron and output, and every
   weight (orange = positive, blue = negative, thicker = bigger, brighter = more signal right now).
-  The output it picked is outlined. It starts with the bundled network; if there's a `best.nnet`
-  from your last `./gradlew train` in the project folder, press L to switch to it.
+  The output it picked is outlined. It starts with the current AI; L switches to the next of a
+  short list (the heading says which one is playing, e.g. "AI 2/4"):
+  1. current: raw inputs + straight-line guess (`best.nnet`)
+  2. the step before: straight-line guess with the paddle y input (`experiments/peeled-line.nnet`)
+  3. no landing hint at all: it works out where the ball lands itself (`experiments/ball-x-only.nnet`)
+  4. where it started: copied the teacher, with the engine's landing prediction
+     (`experiments/imitation-landing.nnet`)
+
+  Your own `best.nnet` from the last `./gradlew train` in the project folder is added at the end.
   `./gradlew view -Pnet=some.nnet` picks a file (same as `./gradlew run --args="--view some.nnet"`).
   Keys: Space pause, N step one frame, +/- speed (0.25x to 64x), R new game, A auto-restart,
   W show all weights / only active ones, L switch network, S paddle smoothing. Smoothing (on by
@@ -143,9 +150,9 @@ Plays the games back to back with no window and prints wins, scores and speed
 ./gradlew test
 ```
 
-#### The bundled AI on `freeroam`: lighter inputs, no teacher in training
+#### The main AI: lighter inputs, no teacher in training
 
-The bundled AI here (`src/main/resources/best.nnet`, `RAW_LINE`: 9 inputs, 24 hidden) sees only game
+The bundled AI (`src/main/resources/best.nnet`, `RAW_LINE`: 9 inputs, 24 hidden) sees only game
 state (ball x, y, vx, vy; paddle x and speed; target x, y) plus one light hint, "line x": where
 the ball would reach the paddle's height in a straight line, ignoring the side walls. Working out
 wall bounces is left to the network. It came from the imitation-trained AI by peeling layers off
@@ -161,7 +168,7 @@ with the genetic algorithm, scored on game score only (no teacher):
 |---|---|---|---|---|---|
 | bundled: raw inputs + line x | 84.6% | 75.9% | 13,998 | 99% | 0.26 |
 | `peeled-line.nnet` | 83.4% | 74.4% | 13,519 | 100% | 0.16 |
-| `mix-peeled-cc10.nnet` (peeled and CC10 merged, `mixWith=`) | 82.9% | 72.7% | 12,763 | 100% | 0.18 |
+| peeled and CC10 merged (`mixWith=`; not kept) | 82.9% | 72.7% | 12,763 | 100% | 0.18 |
 | `ball-x-only.nnet` (no landing hint at all) | 71.5% | 61.4% | 8,845 | 100% | 0.05 |
 | `imitation-landing.nnet` (copied the teacher, previous bundled AI) | 82.2% | 74.9% | 13,879 | 100% | 0.02 |
 
@@ -251,13 +258,13 @@ network; training takes its hidden layer size and inputs.
   with them (boards cleared 81% and 83%). In full games 32% of its bricks are targets, at about 0.4
   missed balls per game. The same run with seed 42 (and with seed 11 and stronger mutation) never beat
   the previous network.
-- **The current bundled AI (12 hidden neurons)** came from the `freeroam` experiments, continuing from
+- **CC10, an earlier bundled AI (12 hidden neurons),** came from the `freeroam` experiments, continuing from
   that network: first `hidden=12 games=10 seed=21`, then `seed=3`, then `seed=10` (each
   `./gradlew train --args="1000 20 10 inputs=TARGET from=<previous> life=-1000 noTarget=2 seed=N"`).
   On 500 random-layout games it wins 93% with target bricks (was 87%), 38% of its bricks are targets
   (was 32%), 41% of its return shots hit the target (was 33%), and it averages 12.2 streak steps per
-  game (was 8.0). It is now kept as `experiments/ga-cc10.nnet` (the one before it as
-  `experiments/previous-best.nnet`). Details: `docs/freeroam-findings.md`.
+  game (was 8.0). It and the experiment networks from that session are no longer kept in
+  the project (git history has them). Details: `docs/freeroam-findings.md`.
 - **Random starts:** each network plays several games per generation (default 3)
   and its fitness is the average. Every network in a generation gets the same
   random paddle starts; they change every generation so it can't memorise one game.

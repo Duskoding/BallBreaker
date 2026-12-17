@@ -122,22 +122,17 @@ public class Main {
         if (args.length > 1) {
             choices.add(new AiViewerPanel.Choice(args[1], NeuralNetwork.createFromFile(args[1])));
         } else {
+            // A short list for L: the current AI, then the steps that show how it got there.
             BundledNetwork.load().ifPresent(n ->
-                    choices.add(new AiViewerPanel.Choice("bundled: raw inputs + straight-line guess (best.nnet)", n)));
-            // Today's experiments, then the AI that copied the teacher, so L can compare them.
-            String[][] experiments = {
-                {"/experiments/peeled-line.nnet", "peeled: straight-line guess, evolved on score"},
-                {"/experiments/mix-peeled-cc10.nnet", "mix of peeled and CC10, evolved on score"},
-                {"/experiments/ball-x-only.nnet", "no landing hint at all (ball x only)"},
-                {"/experiments/imitation-landing.nnet", "previous: copied the teacher, heavy landing input"},
+                    choices.add(new AiViewerPanel.Choice("current: raw inputs + straight-line guess", n)));
+            String[][] steps = {
+                {"/experiments/peeled-line.nnet", "step before: straight-line guess, paddle y input"},
+                {"/experiments/ball-x-only.nnet", "no landing hint at all (it works out the landing itself)"},
+                {"/experiments/imitation-landing.nnet", "where it started: copied the teacher, heavy landing input"},
             };
-            for (String[] e : experiments) {
+            for (String[] e : steps) {
                 BundledNetwork.load(e[0]).ifPresent(n -> choices.add(new AiViewerPanel.Choice(e[1], n)));
             }
-            BundledNetwork.load(BundledNetwork.BEFORE_AIMING).ifPresent(n ->
-                    choices.add(new AiViewerPanel.Choice("before aim training", n)));
-            BundledNetwork.load(BundledNetwork.SIX_INPUT).ifPresent(n ->
-                    choices.add(new AiViewerPanel.Choice("six inputs, drills then games (six-input.nnet)", n)));
             File trained = new File("best.nnet");
             if (trained.isFile()) {
                 try {

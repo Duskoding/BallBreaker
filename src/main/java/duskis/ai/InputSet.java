@@ -335,7 +335,7 @@ public enum InputSet {
         GameConfig c = game.config();
         Ball ball = game.ball();
         Paddle paddle = game.paddle();
-        double maxAngle = Math.toRadians(c.maxBounceAngleDegrees);
+        final double maxAngle = Math.toRadians(c.maxBounceAngleDegrees);
         int i = 0;
         out[i++] = ball.x / c.width;
         if (paddleX) {

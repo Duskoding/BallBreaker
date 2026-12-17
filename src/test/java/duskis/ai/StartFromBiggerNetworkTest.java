@@ -16,10 +16,12 @@ class StartFromBiggerNetworkTest {
         ga.validationGames = 1;
         ga.saveBestTo = null;
         ga.inputSet = InputSet.TARGET;
-        ga.startFrom = "src/main/resources/experiments/h12_g10_s21.nnet";
+        ga.startFrom = "src/main/resources/experiments/imitation-landing.nnet";
         // hiddenNeurons is left at its default of 8.
         TrainingResult r = new GeneticTrainer(ga, new GameConfig()).train(stats -> { });
-        assertEquals(12, ga.hiddenNeurons);
-        assertEquals(NetworkFactory.weightCount(12, InputSet.TARGET, new GameConfig()), r.champion().length);
+        // That network has 24 hidden neurons and the landing input: training keeps both.
+        assertEquals(24, ga.hiddenNeurons);
+        assertEquals(InputSet.TARGET_LANDING, ga.inputSet);
+        assertEquals(NetworkFactory.weightCount(24, InputSet.TARGET_LANDING, new GameConfig()), r.champion().length);
     }
 }
