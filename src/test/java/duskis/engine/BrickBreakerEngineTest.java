@@ -3,18 +3,24 @@ package duskis.engine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashSet;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class BrickBreakerEngineTest {
     private static final double EPS = 1e-9;
 
-    /** Drop the ball straight down onto the paddle at a given x and return the bounce angle (degrees). */
-    private static double bounceDegreesAt(double hitX) {
+    /**
+     * Drop the ball straight down onto the paddle and return the bounce angle (degrees).
+     * {@code offset} is where it lands: -1 left edge, 0 centre, +1 right edge.
+     */
+    private static double bounceDegreesAt(double offset) {
         GameConfig config = new GameConfig();
         config.brickRows = 0;
         BrickBreakerEngine engine = new BrickBreakerEngine(config);
+        Paddle p = engine.paddle();
         Ball ball = engine.ball();
-        ball.x = hitX;
+        ball.x = p.x + offset * p.width / 2;
         ball.y = engine.paddle().y - 40;
         ball.vx = 0;
         ball.vy = config.ballSpeed;
@@ -28,22 +34,19 @@ class BrickBreakerEngineTest {
 
     @Test
     void centreHitGoesStraightUp() {
-        Paddle p = new BrickBreakerEngine().paddle();
-        assertEquals(0, bounceDegreesAt(p.x), EPS);
+        assertEquals(0, bounceDegreesAt(0), EPS);
     }
 
     @Test
     void edgeHitsGoSixtyDegreesBackAcross() {
-        Paddle p = new BrickBreakerEngine().paddle();
-        assertEquals(-60, bounceDegreesAt(p.right()), EPS);
-        assertEquals(60, bounceDegreesAt(p.left()), EPS);
+        assertEquals(-60, bounceDegreesAt(1), EPS);
+        assertEquals(60, bounceDegreesAt(-1), EPS);
     }
 
     @Test
     void halfwayHitGoesThirtyDegrees() {
-        Paddle p = new BrickBreakerEngine().paddle();
-        assertEquals(-30, bounceDegreesAt(p.x + p.width / 4), EPS);
-        assertEquals(30, bounceDegreesAt(p.x - p.width / 4), EPS);
+        assertEquals(-30, bounceDegreesAt(0.5), EPS);
+        assertEquals(30, bounceDegreesAt(-0.5), EPS);
     }
 
     @Test
@@ -68,8 +71,8 @@ class BrickBreakerEngineTest {
         BrickBreakerEngine engine = new BrickBreakerEngine();
         assertEquals(GameStatus.PLAYING, engine.status());
         assertEquals(engine.paddle().x, engine.ball().x, EPS);
-        assertEquals(0, engine.ball().vx, EPS);
         assertTrue(engine.ball().vy < 0);
+        assertEquals(engine.config().ballSpeed, engine.ball().speed(), 1e-9);
 
         double startY = engine.ball().y;
         engine.step(Action.NONE);
@@ -187,5 +190,150 @@ class BrickBreakerEngineTest {
             engine.step(act);
         }
         assertEquals(GameStatus.WON, engine.status(), "bricks left: " + engine.bricksRemaining());
+    }
+
+    @Test
+    void paddleStartsAtRandomSpotOnScreen() {
+        BrickBreakerEngine engine = new BrickBreakerEngine();
+        Set<Long> starts = new HashSet<>();
+        for (int i = 0; i < 50; i++) {
+            engine.reset();
+            Paddle p = engine.paddle();
+            assertTrue(p.left() >= 0 && p.right() <= engine.config().width, "paddle on screen");
+            assertEquals(p.x, engine.ball().x, EPS, "ball serves from the paddle");
+            starts.add(Math.round(p.x));
+        }
+        assertTrue(starts.size() > 40, "starts should vary, got " + starts.size() + " distinct");
+    }
+
+    @Test
+    void sameSeedSameStart() {
+        BrickBreakerEngine a = new BrickBreakerEngine();
+        BrickBreakerEngine b = new BrickBreakerEngine();
+        a.reset(123);
+        b.reset(123);
+        assertEquals(a.paddle().x, b.paddle().x);
+    }
+
+    @Test
+    void consecutiveSeedsGiveSpreadOutStarts() {
+        BrickBreakerEngine engine = new BrickBreakerEngine();
+        double min = Double.MAX_VALUE;
+        double max = -Double.MAX_VALUE;
+        for (long seed = 1000; seed < 1020; seed++) {
+            engine.reset(seed);
+            min = Math.min(min, engine.paddle().x);
+            max = Math.max(max, engine.paddle().x);
+        }
+        assertTrue(max - min > engine.config().width / 2, "starts only spread over " + (max - min) + " px");
+    }
+
+    @Test
+    void randomStartCanBeTurnedOff() {
+        GameConfig config = new GameConfig();
+        config.randomPaddleStart = false;
+        BrickBreakerEngine engine = new BrickBreakerEngine(config);
+        engine.reset(99);
+        assertEquals(config.width / 2, engine.paddle().x, EPS);
+    }
+
+    @Test
+    void serveAngleIsRandomWithinLimit() {
+        BrickBreakerEngine engine = new BrickBreakerEngine();
+        double max = Math.toRadians(engine.config().maxServeAngleDegrees);
+        Set<Long> angles = new HashSet<>();
+        for (long seed = 0; seed < 50; seed++) {
+            engine.reset(seed);
+            Ball ball = engine.ball();
+            double angle = Math.atan2(ball.vx, -ball.vy);
+            assertTrue(Math.abs(angle) <= max + 1e-9, "serve angle " + Math.toDegrees(angle));
+            angles.add(Math.round(Math.toDegrees(angle)));
+        }
+        assertTrue(angles.size() > 30, "angles should vary, got " + angles.size());
+    }
+
+    @Test
+    void serveAfterLostLifeIsAlsoRandom() {
+        GameConfig config = new GameConfig();
+        config.brickRows = 0;
+        BrickBreakerEngine engine = new BrickBreakerEngine(config);
+        Set<Long> angles = new HashSet<>();
+        for (int life = 0; life < 2; life++) {
+            // Let the ball fall past by moving away until a life is lost.
+            while (!engine.step(engine.ball().x < engine.paddle().x ? Action.RIGHT : Action.LEFT).lifeLost()) {
+                assertTrue(engine.stepCount() < 100_000);
+            }
+            Ball ball = engine.ball();
+            angles.add(Math.round(Math.toDegrees(Math.atan2(ball.vx, -ball.vy)) * 1000));
+        }
+        assertEquals(2, angles.size(), "each new serve gets its own angle");
+    }
+
+    @Test
+    void randomServeCanBeTurnedOff() {
+        GameConfig config = new GameConfig();
+        config.randomServeAngle = false;
+        BrickBreakerEngine engine = new BrickBreakerEngine(config);
+        assertEquals(0, engine.ball().vx, EPS);
+        assertTrue(engine.ball().vy < 0);
+    }
+
+    @Test
+    void layoutKeepsAboutEightyPercentOfBricks() {
+        BrickBreakerEngine engine = new BrickBreakerEngine();
+        int grid = engine.config().brickRows * engine.config().brickColumns;
+        long total = 0;
+        Set<Integer> counts = new HashSet<>();
+        for (long seed = 0; seed < 200; seed++) {
+            engine.reset(seed);
+            int n = engine.bricksRemaining();
+            assertTrue(n >= 1 && n <= grid);
+            total += n;
+            counts.add(n);
+        }
+        double share = total / (200.0 * grid);
+        assertTrue(share > 0.75 && share < 0.85, "share kept: " + share);
+        assertTrue(counts.size() > 5, "layouts should differ");
+    }
+
+    @Test
+    void missingBricksLeaveGapsWithoutMovingOrOverlapping() {
+        GameConfig fullConfig = new GameConfig();
+        fullConfig.brickChance = 1;
+        BrickBreakerEngine full = new BrickBreakerEngine(fullConfig);
+        BrickBreakerEngine random = new BrickBreakerEngine();
+        random.reset(5);
+        Set<String> slots = new HashSet<>();
+        for (Brick b : random.bricks()) {
+            assertTrue(slots.add(b.row + "," + b.column), "one brick per grid slot");
+            Brick same = full.bricks().get(b.row * fullConfig.brickColumns + b.column);
+            assertEquals(same.x, b.x, EPS);
+            assertEquals(same.y, b.y, EPS);
+        }
+        assertTrue(random.bricks().size() < full.bricks().size(), "some bricks missing");
+    }
+
+    @Test
+    void sameSeedSameLayout() {
+        BrickBreakerEngine a = new BrickBreakerEngine();
+        BrickBreakerEngine b = new BrickBreakerEngine();
+        a.reset(77);
+        b.reset(77);
+        assertEquals(a.bricks().size(), b.bricks().size());
+        for (int i = 0; i < a.bricks().size(); i++) {
+            assertEquals(a.bricks().get(i).row, b.bricks().get(i).row);
+            assertEquals(a.bricks().get(i).column, b.bricks().get(i).column);
+        }
+    }
+
+    @Test
+    void neverStartsWithEmptyBoard() {
+        GameConfig config = new GameConfig();
+        config.brickChance = 0;
+        BrickBreakerEngine engine = new BrickBreakerEngine(config);
+        for (long seed = 0; seed < 20; seed++) {
+            engine.reset(seed);
+            assertEquals(1, engine.bricksRemaining());
+        }
     }
 }

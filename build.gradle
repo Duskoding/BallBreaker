@@ -11,6 +11,13 @@ repositories {
 }
 
 dependencies {
+    // Neuroph neural network library. The official build isn't on Maven Central; this is the
+    // Apache-2.0 fork of Neuroph 2.92 that is. Its old logback dependency is swapped for a no-op logger.
+    implementation('org.beykery:neuroph:2.92') {
+        exclude group: 'ch.qos.logback'
+    }
+    runtimeOnly 'org.slf4j:slf4j-nop:1.7.36'
+
     testImplementation platform('org.junit:junit-bom:6.0.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -27,4 +34,72 @@ application {
 
 test {
     useJUnitPlatform()
+}
+
+// Play many games with no window: ./gradlew runHeadless  or  ./gradlew runHeadless --args="5000"
+tasks.register('runHeadless', JavaExec) {
+    group = 'application'
+    description = 'Plays many games with no GUI and prints a summary.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.sim.HeadlessRunner'
+    // Guarantees no window can be opened; anything that tried would throw.
+    systemProperty 'java.awt.headless', 'true'
+}
+
+// Train neural networks with the genetic algorithm (no GUI):
+//   ./gradlew train                     1000 networks x 30 generations
+//   ./gradlew train --args="200 10"     population, generations
+tasks.register('train', JavaExec) {
+    group = 'application'
+    description = 'Trains Neuroph networks with a genetic algorithm and saves the best to best.nnet.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.ai.GeneticTrainer'
+    systemProperty 'java.awt.headless', 'true'
+}
+
+// Teach a network to aim by copying a hand-written aimer:
+//   ./gradlew imitate --args="rounds=10 hidden=24 out=imitated.nnet"
+tasks.register('imitate', JavaExec) {
+    group = 'application'
+    description = 'Trains a network to copy the hand-written aimer (AimOracle) and saves it.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.ai.ImitationTrainer'
+    systemProperty 'java.awt.headless', 'true'
+}
+
+// Compare training setups: ./gradlew experiments --args="'name key=value ...' ..."
+tasks.register('experiments', JavaExec) {
+    group = 'application'
+    description = 'Trains and tests several genetic algorithm setups; appends results to experiments.md.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.ai.Experiments'
+    systemProperty 'java.awt.headless', 'true'
+}
+
+// Watch a trained network play, with the network drawn live beside the game:
+//   ./gradlew view                         the bundled network (L switches to your best.nnet)
+//   ./gradlew view -Pnet=some.nnet          a specific network
+tasks.register('view', JavaExec) {
+    group = 'application'
+    description = 'Opens the AI viewer: the trained network playing, with its neurons and weights shown live.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.Main'
+    workingDir = rootDir
+    args '--view'
+    if (project.hasProperty('net')) {
+        args project.property('net')
+    }
+}
+
+// Watch only the teacher's 3-input AI (L switches between its training rounds):
+//   ./gradlew runThree                     ./gradlew runThree -Pnet=some.nnet
+tasks.register('runThree', JavaExec) {
+    group = 'application'
+    description = "Opens the AI viewer with the teacher's 3-input AI and its earlier training rounds."
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.ThreeInputMain'
+    workingDir = rootDir
+    if (project.hasProperty('net')) {
+        args project.property('net')
+    }
 }
