@@ -41,6 +41,53 @@ on (`GameConfig.targetStreakBonus`). The current streak is shown next to the sco
 **Brick layout:** same 6 rows × 10 columns, but each brick has an 80% chance to be there
 (`GameConfig.brickChance`; 1 gives a full board). Seeded, so a game replays with the same layout.
 
+#### Two viewers: the main program's AIs and the 3-input AI
+
+| Command | IDE: run this class | What it shows (L switches network) |
+|---|---|---|
+| `./gradlew run` (or `./gradlew view`) | `duskis.Main` | The main program's AIs: the bundled AI and a few comparisons |
+| `./gradlew runThree` | `duskis.ThreeInputMain` | Only the teacher's 3-input AI, and its earlier training rounds |
+
+Either one takes a file instead: `./gradlew view -Pnet=some.nnet`, `./gradlew runThree -Pnet=some.nnet`.
+
+#### The 3-input AI (teacher's inputs)
+
+The teacher's design: **3 inputs**, all read from the game with nothing worked out for the network
+beyond one angle. Trained by the **genetic algorithm only**: no teacher, no landing hint.
+
+- **Inputs:**
+  1. ball x (0-1 across the screen)
+  2. paddle x (0-1)
+  3. the angle from the middle of the paddle's top to the target brick, divided by 60 degrees.
+     With target bricks off, the lowest brick in the column nearest the ball stands in.
+- **Network:** 3 inputs (+ bias) -> 12 hidden neurons (tanh) -> 3 outputs (left, right, stop),
+  87 weights. Input set `PADDLE_TO_TARGET`; the network's label records it.
+- **Fitness per game:** bricks x 100 + target bricks x 400 more + paddle hits x 10 + 200 per
+  target-streak step. A game ends when won, when all 3 lives are lost, or after 5 paddle hits in
+  a row without a brick. A network's fitness is its average over its games.
+- **Training:** 1000 networks per generation; each generation keeps the top 10 and breeds the rest
+  (tournament selection, crossover, mutation). Each round starts from the previous round's best
+  network with a new seed:
+
+| Round | Settings | Targets % of bricks | Shots on target | Wins | Misses / game |
+|---|---|---|---|---|---|
+| 1 | from scratch, 8 hidden, 30 generations, 5 games each (seed 42) | 13.8% | 14.1% | 30% | 0.74 |
+| 2 | grown to 12 hidden, 20 generations, 10 games each (seed 3) | 32.9% | 34.1% | 59% | 0.05 |
+| 3 (bundled) | 20 more generations, 10 games each (seed 4) | **50.4%** | **59.5%** | **99%** | **0.04** |
+
+  Measured on 500 test games with target bricks on (about 10-12% of bricks would be targets by
+  chance). Under the original formula (bricks x 100 + paddle hits x 10, no target bricks) the
+  final network scores 5,264 and wins 99%.
+- **Files:** `src/main/resources/three-input.nnet` (final) and
+  `src/main/resources/experiments/three-input-round1.nnet`, `three-input-round2.nnet`.
+- **Retrain it** (three rounds, each starting from the last):
+  `./gradlew train --args="1000 30 5 inputs=PADDLE_TO_TARGET seed=42 out=round1.nnet"`, then
+  `./gradlew train --args="1000 20 10 inputs=PADDLE_TO_TARGET from=round1.nnet hidden=12 seed=3 out=round2.nnet"`,
+  then `./gradlew train --args="1000 20 10 inputs=PADDLE_TO_TARGET from=round2.nnet hidden=12 seed=4 out=round3.nnet"`.
+- **Other 3-input sets tried** (code kept, results in `docs/consolidation-report.md`):
+  `PADDLE_ANGLE` (ball x, paddle x, paddle's bounce angle at the ball) catches well but can't aim;
+  `BALL_PADDLE_TARGET` and `PADDLE_TO_BALL` learned poorly.
+
 #### Run
 
 ```

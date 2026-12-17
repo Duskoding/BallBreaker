@@ -265,3 +265,41 @@ path up an empty column forever once positioning was exact). Result: the aimer h
 an extra input reached 75-77% in two seeds and 58% in a third, so the bundled network stays.
 `ImitationTrainer` now saves its best round as it goes (a 30-minute limit stopped the last runs
 before they saved).
+
+## Update, 17 December 2026: the teacher's 3-input AI
+
+The teacher asked for an AI that works with very few inputs and nothing calculated for it (no
+landing prediction, no copying the hand-written aimer). After trying several 3-input designs, the
+teacher's final choice is **ball x, paddle x, and the angle from the paddle to the target brick**
+(`InputSet.PADDLE_TO_TARGET`). It is trained by the genetic algorithm only.
+
+**Designs tried** (from scratch, 1000 networks x 30 generations, best of 6 runs; 500 test games):
+
+| Inputs | Targets % of bricks | Wins | Note |
+|---|---|---|---|
+| ball x, paddle x, paddle's bounce angle at the ball | 12% | 41-45% | catches 88% of drops but can't see the target |
+| ball x, paddle x, target angle measured from the ball | ~10% | low | 18-43 bricks per game |
+| ball x, paddle x, angle from paddle to ball | (stopped early) | | superseded by the teacher's clarification |
+| **ball x, paddle x, angle from paddle to target** | 13.8% | 30% | the teacher's design; chosen |
+| (4 inputs: bounce angle + target angle, for comparison) | 46-52% | 93-100% | aims well from scratch |
+
+**Improving the teacher's design** (each round starts from the previous best, with a new seed):
+
+| Round | Settings | Targets % | Shots on target | Wins | Misses / game |
+|---|---|---|---|---|---|
+| 1 | from scratch, 8 hidden, 5 games per network | 13.8% | 14.1% | 30% | 0.74 |
+| 2 | 12 hidden, 10 games per network (3 seeds: 26-33%) | 32.9% | 34.1% | 59% | 0.05 |
+| 3 | 20 more generations (3 seeds: 46-50%) | **50.4%** | **59.5%** | **99%** | **0.04** |
+
+Bigger starting weights (from scratch, 12 hidden) were tried too and did worse (8-14% targets).
+Round 3 is bundled as `three-input.nnet`. Under the original formula without target bricks it
+scores 5,264 and wins 99%. Watch it with `./gradlew runThree`.
+
+**Why it needed several rounds:** to aim, the network needs where the ball is relative to the
+paddle (ball x minus paddle x). Evolution has to discover that subtraction, and the difference is
+small on the 0-1 scale. A bigger hidden layer, 10 games per network (less luck in selection) and
+restarting from the best network with fresh seeds got it there.
+
+**Caveat:** the best of three seeds was kept in each round, judged partly on the same 500 test
+games reported here, so these numbers are slightly optimistic. Rerunning the recipe with new seeds
+would confirm them.
