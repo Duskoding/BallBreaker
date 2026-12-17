@@ -90,3 +90,16 @@ tasks.register('view', JavaExec) {
         args project.property('net')
     }
 }
+
+// Watch only the teacher's 3-input AI (L switches between its training rounds):
+//   ./gradlew runThree                     ./gradlew runThree -Pnet=some.nnet
+tasks.register('runThree', JavaExec) {
+    group = 'application'
+    description = "Opens the AI viewer with the teacher's 3-input AI and its earlier training rounds."
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.ThreeInputMain'
+    workingDir = rootDir
+    if (project.hasProperty('net')) {
+        args project.property('net')
+    }
+}

@@ -28,7 +28,8 @@ import org.neuroph.core.NeuralNetwork;
 /**
  * Opens the game window.
  * <ul>
- *   <li>no arguments: the AI viewer (same as {@code --view}): watch the trained AI play</li>
+ *   <li>no arguments: the AI viewer (same as {@code --view}): watch the main program's trained AIs
+ *       play. The teacher's 3-input AI has its own launcher, {@link ThreeInputMain}.</li>
  *   <li>{@code --play}: you play with the keyboard</li>
  *   <li>{@code --assist}: you play, and when you stop pressing keys the trained AI
  *       (src/main/resources/best.nnet) takes over (off by default until the AI is better)</li>
@@ -51,25 +52,38 @@ public class Main {
         boolean view = args.length == 0 || args[0].equals("--view");
         Controller controller = view ? null : chooseController(args, config);
 
+        if (view) {
+            openViewer("Ball Breaker - AI viewer", viewer(args, config), config);
+            return;
+        }
         SwingUtilities.invokeLater(() -> {
             JFrame frame = new JFrame("Ball Breaker");
-            JPanel panel;
-            if (view) {
-                frame.setTitle("Ball Breaker - AI viewer");
-                panel = viewer(args, config);
-            } else {
-                controller.onNewGame();
-                panel = new GamePanel(new BrickBreakerEngine(config), controller);
-            }
+            controller.onNewGame();
+            JPanel panel = new GamePanel(new BrickBreakerEngine(config), controller);
             frame.add(panel);
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            if (panel instanceof AiViewerPanel viewer) {
-                fitToScreen(frame, viewer);
-            } else {
-                frame.setResizable(false);
-                frame.pack();
-                frame.setLocationRelativeTo(null);
-            }
+            frame.setResizable(false);
+            frame.pack();
+            frame.setLocationRelativeTo(null);
+            frame.setVisible(true);
+            panel.requestFocusInWindow();
+        });
+    }
+
+    /**
+     * Open the AI viewer in its own window with these networks; L cycles through them in order.
+     * Shared by this launcher (the main program's AIs) and {@link ThreeInputMain}.
+     */
+    public static void openViewer(String title, List<AiViewerPanel.Choice> choices, GameConfig config) {
+        if (choices.isEmpty()) {
+            throw new IllegalStateException("no networks to show; pass a file");
+        }
+        SwingUtilities.invokeLater(() -> {
+            JFrame frame = new JFrame(title);
+            AiViewerPanel panel = new AiViewerPanel(new BrickBreakerEngine(config), choices);
+            frame.add(panel);
+            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            fitToScreen(frame, panel);
             frame.setVisible(true);
             panel.requestFocusInWindow();
         });
@@ -102,13 +116,12 @@ public class Main {
      * (known to play well); L switches to the other experiment networks, the network from before
      * aim training, and then your last training run's best.nnet if there is one.
      */
-    private static AiViewerPanel viewer(String[] args, GameConfig config) {
+    /** The main program's networks for the viewer (the 3-input AI has its own launcher). */
+    private static List<AiViewerPanel.Choice> viewer(String[] args, GameConfig config) {
         List<AiViewerPanel.Choice> choices = new ArrayList<>();
         if (args.length > 1) {
             choices.add(new AiViewerPanel.Choice(args[1], NeuralNetwork.createFromFile(args[1])));
         } else {
-            BundledNetwork.load(BundledNetwork.THREE_INPUT).ifPresent(n ->
-                    choices.add(new AiViewerPanel.Choice("3 inputs: ball x, paddle x, angle to target", n)));
             BundledNetwork.load().ifPresent(n ->
                     choices.add(new AiViewerPanel.Choice("bundled: raw inputs + straight-line guess (best.nnet)", n)));
             // Today's experiments, then the AI that copied the teacher, so L can compare them.
@@ -136,10 +149,7 @@ public class Main {
                 }
             }
         }
-        if (choices.isEmpty()) {
-            throw new IllegalStateException("no bundled network and no best.nnet; pass a file");
-        }
-        return new AiViewerPanel(new BrickBreakerEngine(config), choices);
+        return choices;
     }
 
     private static Controller chooseController(String[] args, GameConfig config) {
