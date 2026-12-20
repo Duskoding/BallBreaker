@@ -103,3 +103,13 @@ tasks.register('runThree', JavaExec) {
         args project.property('net')
     }
 }
+
+// Play the game yourself (arrow keys or A/D, R to restart): ./gradlew play
+tasks.register('play', JavaExec) {
+    group = 'application'
+    description = 'Opens the game for you to play with the keyboard.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.Main'
+    workingDir = rootDir
+    args '--play'
+}

@@ -43,6 +43,12 @@ on (`GameConfig.targetStreakBonus`). The current streak is shown next to the sco
 
 #### Two viewers: the main program's AIs and the 3-input AI
 
+**In IntelliJ, no terminal needed:** open the Run menu (the dropdown next to the green ▶ at the
+top) and pick **3-input AI viewer**, **Main AI viewer** or **Play the game**, then press ▶. These
+are shared run configurations in the `.run` folder. If they don't show up, reload the Gradle
+project once (Gradle tool window → reload).
+
+
 | Command | IDE: run this class | What it shows (L switches network) |
 |---|---|---|
 | `./gradlew run` (or `./gradlew view`) | `duskis.Main` | The main program's AIs: the bundled AI and a few comparisons |
