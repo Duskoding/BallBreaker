@@ -18,13 +18,13 @@ public final class BundledNetwork {
 
     /**
      * The best network using only the original 6 inputs: 15 generations of catch drills, then 15
-     * of normal games under the original fitness (from the Aiming branch).
+     * of normal games under the original fitness ({@code drillGens=15 drills=40 seed=99}).
      */
     public static final String SIX_INPUT = "/six-input.nnet";
 
     /**
      * The teacher's 3-input network: ball x, paddle x, and the angle from the paddle to the target
-     * brick. Trained by evolution only (no teacher, nothing calculated beyond that one angle).
+     * brick. Trained by evolution only (no player to copy, nothing calculated beyond that one angle).
      */
     public static final String THREE_INPUT = "/three-input.nnet";
 

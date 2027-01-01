@@ -21,6 +21,7 @@ top), pick one of these, then press ▶:
 | **3-input AI viewer** | The teacher's 3-input AI playing, with its network drawn live; L switches to its earlier training rounds |
 | **Comparison AI viewer** | The 9-input comparison AI, with its network drawn live; L switches to the steps that made it |
 | **Play the game** | Play it yourself: ←/→ or A/D to move, R to restart |
+| **Train 3-input AI** | Trains the 3-input AI from scratch, all 3 rounds (about 5 minutes on a 4-core computer); saves `three-input-round1/2/3.nnet` in the project folder |
 
 They are shared run configurations in the `.run` folder. If they don't show up, reload the Gradle
 project once (Gradle tool window → reload).
@@ -33,6 +34,7 @@ project once (Gradle tool window → reload).
 | `./gradlew view` | Comparison AI viewer (`duskis.Main --view`) |
 | `./gradlew play` | Play the game yourself |
 | `./gradlew test` | Run the JUnit tests |
+| `./gradlew trainThree` | Train the 3-input AI from scratch, all 3 rounds |
 | `./gradlew train --args="..."` | Train a network with the genetic algorithm (see below) |
 | `./gradlew runHeadless` | Play 1000 games with no window and print wins, scores and speed |
 
@@ -126,7 +128,8 @@ at catching.
 
 - **Files:** `src/main/resources/three-input.nnet` (final), and
   `src/main/resources/experiments/three-input-round1.nnet` and `three-input-round2.nnet`.
-- **Retrain it:**
+- **Retrain it:** the **Train 3-input AI** run configuration (`./gradlew trainThree`) runs all 3
+  rounds; watch the result with `./gradlew runThree -Pnet=three-input-round3.nnet`. The rounds are:
   1. `./gradlew train --args="1000 30 5 inputs=PADDLE_TO_TARGET seed=42 out=round1.nnet"`
   2. `./gradlew train --args="1000 20 10 inputs=PADDLE_TO_TARGET from=round1.nnet hidden=12 seed=3 out=round2.nnet"`
   3. `./gradlew train --args="1000 20 10 inputs=PADDLE_TO_TARGET from=round2.nnet hidden=12 seed=4 out=round3.nnet"`
@@ -195,6 +198,7 @@ inputs; `six-input.nnet` came from `drillGens=15 drills=40 seed=99`).
 
 #### Write-ups
 
+- `docs/code-walkthrough.md`: a guided tour of the code, and questions a grader might ask.
 - `docs/consolidation-report.md`: how the project got here, including the 3-input results.
 - `docs/ai-training-findings.md`, `docs/freeroam-findings.md`, `docs/aiming-experiments-results.md`,
   `docs/teaching-experiments-results.md`: the experiments along the way. Some describe training

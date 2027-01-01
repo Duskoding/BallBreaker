@@ -10,7 +10,7 @@ import org.neuroph.core.NeuralNetwork;
 
 /**
  * Opens the AI viewer with only the teacher's 3-input AI: ball x, paddle x, and the angle from
- * the paddle to the target brick, trained by evolution alone (no teacher, no calculated hints).
+ * the paddle to the target brick, trained by evolution alone (no player to copy, no calculated hints).
  *
  * <p>L switches between its three training rounds, so you can see how it improved:
  * <ol>

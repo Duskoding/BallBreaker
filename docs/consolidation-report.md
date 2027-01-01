@@ -331,3 +331,10 @@ from seed 1,000,000), then all were tested on 1,000 unseen games (seeds 77,000,0
 targets / 99% wins, A 44.6% / 93%, B 51.0% / 99%, C 44.0% / 68% (1.61 misses per game). This
 answers the caveat above: the bundled network held up on unseen games, and the recipe reliably
 learns to aim, with the catching varying between runs.
+
+**Same day: one-click retraining reproduces the 3-input AI exactly.** The **Train 3-input AI** run
+configuration (`./gradlew trainThree`, class `TrainThreeInput`) runs the 3 rounds in a row. On this
+machine (4 cores) it produced `three-input-round1.nnet`, `-round2` and `-round3` byte-identical to the
+bundled networks. The genetic algorithm's operators also moved into their own class, `Evolution`,
+with unit tests, without changing any training result. `docs/code-walkthrough.md` is a guided tour of
+the code.

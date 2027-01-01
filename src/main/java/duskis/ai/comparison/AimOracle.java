@@ -11,7 +11,7 @@ import duskis.engine.Paddle;
 /**
  * A hand-written player that aims: it works out where the ball will reach the paddle, then where
  * on the paddle it must land so the concave paddle sends it at the target brick (straight, or off
- * a side wall), and moves there. It isn't a neural network; it's the teacher networks copy in
+ * a side wall), and moves there. It isn't a neural network; it's the player that networks copy in
  * {@link ImitationTrainer}, and a measure of how well aiming can work in this game.
  */
 public final class AimOracle implements Controller {

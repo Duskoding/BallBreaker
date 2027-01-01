@@ -57,6 +57,16 @@ tasks.register('train', JavaExec) {
     systemProperty 'java.awt.headless', 'true'
 }
 
+// Train the teacher's 3-input AI from scratch: the 3 rounds that made three-input.nnet (about 5 min on 4 cores)
+tasks.register('trainThree', JavaExec) {
+    group = 'application'
+    description = "Trains the 3-input AI in 3 rounds and saves three-input-round1/2/3.nnet."
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'duskis.ai.TrainThreeInput'
+    workingDir = rootDir
+    systemProperty 'java.awt.headless', 'true'
+}
+
 // Teach a network to aim by copying a hand-written aimer:
 //   ./gradlew imitate --args="rounds=10 hidden=24 out=imitated.nnet"
 tasks.register('imitate', JavaExec) {
