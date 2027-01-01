@@ -303,3 +303,18 @@ restarting from the best network with fresh seeds got it there.
 **Caveat:** the best of three seeds was kept in each round, judged partly on the same 500 test
 games reported here, so these numbers are slightly optimistic. Rerunning the recipe with new seeds
 would confirm them.
+
+## Update, 1 January 2027: cleanup for grading
+
+Training options and input sets that didn't help were removed from the code, so the project shows
+its core design first. Removed: the other 3-input and 4-input sets (`PADDLE_ANGLE`,
+`PADDLE_TARGET_ANGLES`, `BALL_PADDLE_TARGET`, `BALL_TWO_ANGLES`, `PADDLE_TO_BALL`), the board inputs
+(`HITS_SINCE_BRICK`, `BRICK_COLUMNS`, `HITS_AND_COLUMNS`), `RAW_TARGET`, `TARGET_LANDING_MOTION`, aim
+drills, drills mixed into game generations, the aim-closeness reward, random moves (`noise=`), the
+teacher bonus (`teacher=`), landing dropout, the landing pretrainer, network merging (`mixWith=`) and
+the early paddle-acceleration curriculum. The sections above still describe them; git history (before
+this update) has the code.
+
+Nothing that made a bundled network was removed, and the cleanup changed no results: all 9 bundled
+networks play the same 100 test games exactly as before, and training runs with the same seed
+produce the same network as before.

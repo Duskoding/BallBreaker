@@ -59,16 +59,10 @@ public final class GeneticTrainer {
             if (startNetwork.getInputsCount() > ga.inputSet.size(game)) {
                 ga.inputSet = InputSet.forNetwork(startNetwork, game);
             }
-            if (ga.mixWith != null) {
-                // A mix: the first parent's inputs, both parents' hidden neurons side by side.
-                ga.inputSet = InputSet.forNetwork(startNetwork, game);
-                ga.hiddenNeurons = startHidden + NeuralNetwork.createFromFile(ga.mixWith).getLayerAt(1)
-                        .getNeuronsCount() - 1;
-            }
         }
         int genes = NetworkFactory.weightCount(ga.hiddenNeurons, ga.inputSet, game);
         // The raw sets are not BASIC plus extras: all their inputs start random.
-        int[] extraInputWeights = ga.zeroExtraInputWeights && ga.inputSet != InputSet.RAW_TARGET
+        int[] extraInputWeights = ga.zeroExtraInputWeights
                 && ga.inputSet != InputSet.RAW_LINE
                 ? NetworkFactory.weightsFromInputs(NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game),
                         NetworkFactory.INPUTS)
@@ -79,17 +73,7 @@ public final class GeneticTrainer {
         }
         double[][] population = new double[ga.populationSize][];
         double[] start = ga.startFrom == null ? null : startingGenome();
-        NeuralNetwork<?> mixA = ga.mixWith == null ? null : loadStart();
-        NeuralNetwork<?> mixB = ga.mixWith == null ? null : NeuralNetwork.createFromFile(ga.mixWith);
         for (int i = 0; i < population.length; i++) {
-            if (mixA != null) {
-                // Generation 1: both pure parents, then blends with random mixing weights, mutated.
-                double share = i == 0 ? 1 : i == 1 ? 0 : random.nextDouble();
-                double[] mix = toDoubles(NetworkFactory.merge(mixA, mixB, ga.inputSet, game, share, 1 - share)
-                        .getWeights());
-                population[i] = i < 2 ? mix : mutate(mix, null);
-                continue;
-            }
             if (start != null) {
                 // Generation 1: the trained network itself, and mutated copies of it.
                 population[i] = i == 0 ? start.clone() : mutate(start.clone(), null);
@@ -101,23 +85,16 @@ public final class GeneticTrainer {
             }
         }
 
-        // The game's own paddle acceleration; an early curriculum may change it for a while.
-        final double finalAccel = game.paddleAcceleration;
         List<GenerationStats> history = new ArrayList<>();
         ExecutorService pool = Executors.newFixedThreadPool(ga.threads);
         // Neuroph networks and engines aren't thread-safe, so every worker thread gets its own.
         ThreadLocal<Worker> workers = ThreadLocal.withInitial(Worker::new);
         try {
             for (int gen = 1; gen <= ga.generations; gen++) {
-                currentTeacherWeight = teacherWeightFor(gen);
                 currentLandingBlend = landingBlendFor(gen);
-                game.paddleAcceleration = gen <= ga.earlyAccelGenerations ? ga.earlyAccel : finalAccel;
-                Stage stage = gen <= ga.drillGenerations ? Stage.CATCH_DRILLS
-                        : gen <= ga.drillGenerations + ga.aimDrillGenerations ? Stage.AIM_DRILLS : Stage.GAMES;
-                long[] seeds = randomSeeds(stage == Stage.CATCH_DRILLS ? ga.drillsPerNetwork
-                        : stage == Stage.AIM_DRILLS ? ga.aimDrillsPerNetwork : ga.gamesPerNetwork);
-                long[] mixedDrills = randomSeeds(stage == Stage.GAMES ? ga.mixedDrillsPerNetwork : 0);
-                Score[] scores = evaluateAll(population, seeds, stage, mixedDrills, pool, workers);
+                boolean drills = gen <= ga.drillGenerations;
+                long[] seeds = randomSeeds(drills ? ga.drillsPerNetwork : ga.gamesPerNetwork);
+                Score[] scores = evaluateAll(population, seeds, drills, pool, workers);
                 Integer[] ranking = rank(scores);
 
                 double average = Arrays.stream(scores).mapToDouble(Score::fitness).average().orElse(0);
@@ -134,7 +111,6 @@ public final class GeneticTrainer {
                             nextIsCatchDrills ? frozenWeights : null);
                 }
             }
-            game.paddleAcceleration = finalAccel;
             return pickChampion(history, pool, workers);
         } finally {
             pool.shutdown();
@@ -146,14 +122,6 @@ public final class GeneticTrainer {
         return ga.startFrom.equals("bundled")
                 ? BundledNetwork.load().orElseThrow(() -> new IllegalStateException("no bundled network"))
                 : NeuralNetwork.createFromFile(ga.startFrom);
-    }
-
-    private static double[] toDoubles(Double[] values) {
-        double[] out = new double[values.length];
-        for (int i = 0; i < out.length; i++) {
-            out[i] = values[i];
-        }
-        return out;
     }
 
     private double[] startingGenome() {
@@ -170,9 +138,8 @@ public final class GeneticTrainer {
             // The point of a fade is to end up without the landing input: pick on that.
             currentLandingBlend = 1;
         }
-        long[] mixedDrills = randomSeeds(ga.mixedDrillsPerNetwork > 0 ? ga.validationGames : 0);
         double[][] candidates = history.stream().map(GenerationStats::bestWeights).toArray(double[][]::new);
-        Score[] scores = evaluateAll(candidates, seeds, Stage.GAMES, mixedDrills, pool, workers);
+        Score[] scores = evaluateAll(candidates, seeds, false, pool, workers);
         int best = 0;
         for (int i = 1; i < scores.length; i++) {
             // Later generations win ties.
@@ -183,18 +150,12 @@ public final class GeneticTrainer {
         return new TrainingResult(history, candidates[best].clone(), history.get(best).generation(), scores[best]);
     }
 
-    /** What networks are scored on in a generation. */
-    private enum Stage {
-        CATCH_DRILLS,
-        AIM_DRILLS,
-        GAMES
-    }
-
-    private Score[] evaluateAll(double[][] population, long[] seeds, Stage stage, long[] mixedDrills,
-                                ExecutorService pool, ThreadLocal<Worker> workers) {
+    /** Score every network: on catch drills ({@code drills}) or on games. */
+    private Score[] evaluateAll(double[][] population, long[] seeds, boolean drills, ExecutorService pool,
+                                ThreadLocal<Worker> workers) {
         List<Future<Score>> futures = new ArrayList<>(population.length);
         for (double[] genome : population) {
-            Callable<Score> task = () -> workers.get().evaluate(genome, seeds, stage, mixedDrills);
+            Callable<Score> task = () -> workers.get().evaluate(genome, seeds, drills);
             futures.add(pool.submit(task));
         }
         Score[] scores = new Score[population.length];
@@ -313,9 +274,6 @@ public final class GeneticTrainer {
         return c;
     }
 
-    /** One per thread: a reusable network, controller and engine. */
-    /** Teacher bonus weight in effect this generation (read by the worker threads). */
-    private volatile double currentTeacherWeight;
     /** How far the landing input is faded out this generation (read by the worker threads). */
     private volatile double currentLandingBlend;
 
@@ -326,75 +284,30 @@ public final class GeneticTrainer {
         return Math.min(1, (gen - 1) / (double) ga.landingFadeGenerations);
     }
 
-    private double teacherWeightFor(int gen) {
-        if (ga.teacherWeight <= 0) {
-            return 0;
-        }
-        if (ga.teacherFadeGenerations <= 0) {
-            return ga.teacherWeight;
-        }
-        return ga.teacherWeight * Math.max(0, 1 - (gen - 1) / (double) ga.teacherFadeGenerations);
-    }
-
+    /** One per thread: a reusable network, controller and engine. */
     private final class Worker {
         private final NeuralNetwork<?> network = NetworkFactory.create(ga.hiddenNeurons, ga.inputSet, game);
         private final NeuralController controller = new NeuralController(network);
         private final BrickBreakerEngine engine = new BrickBreakerEngine(game);
         private final FitnessEvaluator evaluator = new FitnessEvaluator(engine, ga.rules);
         private final CatchDrill drill = new CatchDrill(engine);
-        private final AimDrill aimDrill = new AimDrill(engine);
-        private final BrickBreakerEngine noTargetEvaluatorEngine = new BrickBreakerEngine(withoutTargets(game));
-        private final FitnessEvaluator noTargetEvaluator = new FitnessEvaluator(noTargetEvaluatorEngine, ga.rules);
+        private final FitnessEvaluator noTargetEvaluator = new FitnessEvaluator(
+                new BrickBreakerEngine(withoutTargets(game)), ga.rules);
 
-        /** The network, or the network with random moves mixed in when actionNoise is on. */
-        private Controller player(long seed) {
-            return ga.actionNoise > 0 ? new NoisyController(controller, ga.actionNoise, seed) : controller;
-        }
-
-        /** One training game, with landing dropout and the teacher bonus when they are on. */
+        /** One training game, with the landing input faded by this generation's amount. */
         private Evaluation playGame(int i, long seed) {
-            boolean dropped = ga.landingDropout > 0
-                    && new Random(seed ^ 0x5DEECE66DL).nextDouble() < ga.landingDropout;
-            controller.setLandingBlend(dropped ? 1 : currentLandingBlend);
+            controller.setLandingBlend(currentLandingBlend);
             controller.setFadeToStraightLine(ga.landingFadeToStraightLine);
-            double weight = currentTeacherWeight;
-            Controller p = player(seed);
-            TeacherAgreement watched = weight > 0 ? new TeacherAgreement(p) : null;
-            Evaluation e = (isNoTargetGame(i) ? noTargetEvaluator : evaluator).play(
-                    watched != null ? watched : p, seed);
-            if (watched == null) {
-                return e;
-            }
-            int bonus = (int) Math.round(weight * watched.agreement());
-            return new Evaluation(e.fitness() + bonus, e.bricksHit(), e.paddleHits(), e.livesLost(), e.steps(),
-                    e.stopReason(), e.targetsHit());
+            return (isNoTargetGame(i) ? noTargetEvaluator : evaluator).play(controller, seed);
         }
 
-        Score evaluate(double[] genome, long[] seeds, Stage stage, long[] mixedDrills) {
+        Score evaluate(double[] genome, long[] seeds, boolean drills) {
             network.setWeights(genome);
-            // The no-target engine plays on a copy of the game settings: keep its paddle in step.
-            noTargetEvaluatorEngine.config().paddleAcceleration = game.paddleAcceleration;
             List<Evaluation> games = new ArrayList<>(seeds.length);
             for (int i = 0; i < seeds.length; i++) {
-                long seed = seeds[i];
-                Evaluation e = switch (stage) {
-                    case CATCH_DRILLS -> drill.evaluate(controller, seed);
-                    case AIM_DRILLS -> aimDrill.evaluate(controller, seed, ga.aimCatchPoints, ga.aimHitPoints);
-                    default -> playGame(i, seed);
-                };
-                games.add(e);
+                games.add(drills ? drill.evaluate(controller, seeds[i]) : playGame(i, seeds[i]));
             }
-            controller.setHideLanding(false);
-            if (mixedDrills.length == 0) {
-                return Score.of(games);
-            }
-            int caught = 0;
-            for (long seed : mixedDrills) {
-                if (drill.caught(controller, seed)) {
-                    caught++;
-                }
-            }
-            return Score.mixed(games, caught, mixedDrills.length, ga.drillWeight);
+            return Score.of(games);
         }
     }
 
@@ -440,12 +353,7 @@ public final class GeneticTrainer {
                 + (ga.noTargetGames > 0 ? " | " + ga.noTargetGames + " of every " + ga.gamesPerNetwork
                 + " games without target bricks" : "")
                 + (ga.drillGenerations > 0 ? " | first " + ga.drillGenerations + " generations: catch drills ("
-                + ga.drillsPerNetwork + " per network)" : "")
-                + (ga.aimDrillGenerations > 0 ? " | then " + ga.aimDrillGenerations + " generations: aim drills ("
-                + ga.aimDrillsPerNetwork + " per network, catch " + ga.aimCatchPoints + ", hit "
-                + ga.aimHitPoints + ")" : "")
-                + (ga.mixedDrillsPerNetwork > 0 ? " | then games + " + ga.mixedDrillsPerNetwork
-                + " drills per network (drill weight " + ga.drillWeight + ")" : ""));
+                + ga.drillsPerNetwork + " per network)" : ""));
 
         long start = System.nanoTime();
         TrainingResult result = new GeneticTrainer(ga, game).train(stats -> {

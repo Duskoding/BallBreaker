@@ -36,16 +36,8 @@ public final class NeuralController implements Controller {
     }
 
     /**
-     * When true, the "landing x" input (if the network has one) gets the ball's current x instead
-     * of the engine's prediction, so the network has to manage without that hint.
-     */
-    public void setHideLanding(boolean hide) {
-        this.landingBlend = hide ? 1 : 0;
-    }
-
-    /**
      * Fade the "landing x" input out: 0 gives the engine's prediction, 1 the ball's current x
-     * (as {@link #setHideLanding}), and values in between a weighted mix of the two.
+     * (hiding the hint), and values in between a weighted mix of the two.
      */
     public void setLandingBlend(double blend) {
         this.landingBlend = Math.max(0, Math.min(1, blend));

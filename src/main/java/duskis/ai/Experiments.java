@@ -1,10 +1,8 @@
 package duskis.ai;
 
-import duskis.engine.Ball;
 import duskis.engine.BrickBreakerEngine;
 import duskis.engine.Controller;
 import duskis.engine.GameConfig;
-import duskis.engine.StepResult;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -26,21 +24,22 @@ import java.util.Random;
  *   <li><b>Catch drill:</b> {@link #DRILLS} times, the paddle starts at a random spot and the ball
  *       is dropped from a random spot at a random downward angle (up to 60 degrees). Catch rate is
  *       the share it catches. Standing still catches only about as often as the paddle covers the
- *       screen. This measures catching on its own, without loops inflating the count.</li>
- *   <li><b>Full games:</b> {@link #TEST_GAMES} games under the original rules (bricks x 100 +
- *       paddle hits x 10, stop after 5 hits without a brick).</li>
+ *       screen.</li>
+ *   <li><b>Full games:</b> {@link #TEST_GAMES} games with target bricks, scored by the original
+ *       formula (bricks x 100 + paddle hits x 10, stop after 5 hits without a brick), plus how
+ *       often it aims at the target: the share of bricks broken that were targets, and the share
+ *       of return shots that hit the target.</li>
  * </ul>
  *
  * <p>Usage: {@code ./gradlew experiments --args="'name key=value ...' 'name2 key=value ...'"}.
  * Keys: hidden, init, mutRate, mutStrength, elites, tournament, games, population, generations,
- * brick, paddle, life, stop, inputs (BASIC, HITS_SINCE_BRICK, BRICK_COLUMNS, HITS_AND_COLUMNS),
- * drillGens, drills, aimGens, aimDrills, aimCatch, aimHit, mixDrills, drillWeight, seeds (comma separated).
- * Results are also appended to {@code experiments.md}.
+ * brick, paddle, life, stop, target, streak, inputs (an {@link InputSet}), from, noTarget,
+ * landingFade, fadeTo, drillGens, drills, seeds (comma separated). Results are also appended to
+ * {@code experiments.md}.
  */
 public final class Experiments {
     public static final int TEST_GAMES = 500;
     public static final int DRILLS = 1000;
-    private static final long AIM_DRILL_SEED = 3_000_000;
     private static final long TEST_SEED_BASE = 1_000_000;
     private static final long DRILL_SEED = 2_000_000;
 
@@ -48,9 +47,9 @@ public final class Experiments {
     }
 
     /** One trained champion's test results. */
-    public record Result(String name, long gaSeed, int championGeneration, double lastGenAimRate,
-                         double catchRate, double aimRate, double missesPerGame, double bricks,
-                         double lostAllPercent, double wonPercent, double fitness, double seconds) {
+    public record Result(String name, long gaSeed, int championGeneration, double catchRate, double targetShare,
+                         double shotAccuracy, double missesPerGame, double bricks, double wonPercent,
+                         double fitness, double seconds) {
     }
 
     public static void main(String[] args) {
@@ -106,25 +105,11 @@ public final class Experiments {
             case "from" -> ga.startFrom = value;
             case "target" -> ga.rules.pointsPerTargetBrick = Integer.parseInt(value);
             case "streak" -> ga.rules.pointsPerTargetStreak = Integer.parseInt(value);
-            case "aim" -> ga.rules.pointsPerAimCloseness = Integer.parseInt(value);
-            case "noise" -> ga.actionNoise = Double.parseDouble(value);
-            case "teacher" -> ga.teacherWeight = Double.parseDouble(value);
             case "landingFade" -> ga.landingFadeGenerations = Integer.parseInt(value);
-            case "accelGens" -> ga.earlyAccelGenerations = Integer.parseInt(value);
-            case "mixWith" -> ga.mixWith = value;
-            case "earlyAccel" -> ga.earlyAccel = Double.parseDouble(value);
             case "fadeTo" -> ga.landingFadeToStraightLine = value.equals("line");
-            case "teacherFade" -> ga.teacherFadeGenerations = Integer.parseInt(value);
-            case "landingDropout" -> ga.landingDropout = Double.parseDouble(value);
             case "noTarget" -> ga.noTargetGames = Integer.parseInt(value);
             case "drillGens" -> ga.drillGenerations = Integer.parseInt(value);
             case "drills" -> ga.drillsPerNetwork = Integer.parseInt(value);
-            case "aimGens" -> ga.aimDrillGenerations = Integer.parseInt(value);
-            case "aimDrills" -> ga.aimDrillsPerNetwork = Integer.parseInt(value);
-            case "aimCatch" -> ga.aimCatchPoints = Integer.parseInt(value);
-            case "aimHit" -> ga.aimHitPoints = Integer.parseInt(value);
-            case "mixDrills" -> ga.mixedDrillsPerNetwork = Integer.parseInt(value);
-            case "drillWeight" -> ga.drillWeight = Double.parseDouble(value);
             default -> throw new IllegalArgumentException("unknown key: " + key);
         }
     }
@@ -136,40 +121,41 @@ public final class Experiments {
         TrainingResult trained = new GeneticTrainer(ga, game).train(stats -> { });
         double seconds = (System.nanoTime() - start) / 1e9;
         NeuralController champion = new NeuralController(GeneticTrainer.toNetwork(trained.champion(), ga, game));
-        List<GenerationStats> history = trained.history();
-        double[] lastBest = history.get(history.size() - 1).bestWeights();
-        double lastGenAim = aimRate(new NeuralController(GeneticTrainer.toNetwork(lastBest, ga, game)));
         Result r = test(name, ga.seed, champion, seconds);
-        return new Result(r.name(), r.gaSeed(), trained.championGeneration(), lastGenAim, r.catchRate(),
-                r.aimRate(), r.missesPerGame(), r.bricks(), r.lostAllPercent(), r.wonPercent(), r.fitness(),
-                r.seconds());
+        return new Result(r.name(), r.gaSeed(), trained.championGeneration(), r.catchRate(), r.targetShare(),
+                r.shotAccuracy(), r.missesPerGame(), r.bricks(), r.wonPercent(), r.fitness(), r.seconds());
     }
 
     /** Test a player on the fixed catch drills and test games. */
     public static Result test(String name, long gaSeed, Controller player, double seconds) {
-        double catchRate = catchRate(player);
-        double aimRate = aimRate(player);
-
-        FitnessEvaluator original = new FitnessEvaluator(new BrickBreakerEngine());
+        final double catchRate = catchRate(player);
+        TrainingRules original = new TrainingRules();
+        original.pointsPerTargetBrick = 0;
+        original.pointsPerTargetStreak = 0;
+        BrickBreakerEngine engine = new BrickBreakerEngine();
+        FitnessEvaluator evaluator = new FitnessEvaluator(engine, original);
         long misses = 0;
         long bricks = 0;
-        int lostAll = 0;
+        long targets = 0;
+        long shots = 0;
+        long onTarget = 0;
         int won = 0;
         long fitness = 0;
         for (int i = 0; i < TEST_GAMES; i++) {
-            Evaluation e = original.play(player, TEST_SEED_BASE + i);
+            Evaluation e = evaluator.play(player, TEST_SEED_BASE + i);
             misses += e.livesLost();
             bricks += e.bricksHit();
+            targets += e.targetsHit();
+            shots += engine.shotsTaken();
+            onTarget += engine.shotsOnTarget();
             fitness += e.fitness();
-            if (e.stopReason() == Evaluation.StopReason.OUT_OF_LIVES) {
-                lostAll++;
-            } else if (e.stopReason() == Evaluation.StopReason.WON) {
+            if (e.stopReason() == Evaluation.StopReason.WON) {
                 won++;
             }
         }
-        return new Result(name, gaSeed, 0, Double.NaN, catchRate, aimRate, (double) misses / TEST_GAMES,
-                (double) bricks / TEST_GAMES,
-                100.0 * lostAll / TEST_GAMES, 100.0 * won / TEST_GAMES, (double) fitness / TEST_GAMES, seconds);
+        return new Result(name, gaSeed, 0, catchRate, (double) targets / Math.max(1, bricks),
+                (double) onTarget / Math.max(1, shots), (double) misses / TEST_GAMES, (double) bricks / TEST_GAMES,
+                100.0 * won / TEST_GAMES, (double) fitness / TEST_GAMES, seconds);
     }
 
     /** Share of {@link #DRILLS} random drops the player catches (same drops for every player). */
@@ -185,53 +171,33 @@ public final class Experiments {
         return (double) caught / DRILLS;
     }
 
-    /** Share of {@link #DRILLS} aim drills where the return shot hits a brick (same drills for every player). */
-    public static double aimRate(Controller player) {
-        AimDrill drill = new AimDrill(new BrickBreakerEngine());
-        Random random = new Random(AIM_DRILL_SEED);
-        int hits = 0;
-        for (int i = 0; i < DRILLS; i++) {
-            if (drill.run(player, random.nextLong()) == AimDrill.Outcome.HIT_BRICK) {
-                hits++;
-            }
-        }
-        return (double) hits / DRILLS;
-    }
-
     static Result mean(String name, List<Result> rs) {
         return new Result(name, -1, 0,
-                rs.stream().mapToDouble(Result::lastGenAimRate).average().orElse(0),
                 rs.stream().mapToDouble(Result::catchRate).average().orElse(0),
-                rs.stream().mapToDouble(Result::aimRate).average().orElse(0),
+                rs.stream().mapToDouble(Result::targetShare).average().orElse(0),
+                rs.stream().mapToDouble(Result::shotAccuracy).average().orElse(0),
                 rs.stream().mapToDouble(Result::missesPerGame).average().orElse(0),
                 rs.stream().mapToDouble(Result::bricks).average().orElse(0),
-                rs.stream().mapToDouble(Result::lostAllPercent).average().orElse(0),
                 rs.stream().mapToDouble(Result::wonPercent).average().orElse(0),
                 rs.stream().mapToDouble(Result::fitness).average().orElse(0),
                 rs.stream().mapToDouble(Result::seconds).sum());
     }
 
-    public static String row0(Result r) {
-        return row(r);
-    }
-
     static String row(Result r) {
         return String.format(Locale.ROOT,
-                "| %s | %s | %s | %.1f%% | %.1f%% | %.1f%% | %.2f | %.1f | %.0f%% | %.0f%% | %.0f | %.0f s |",
+                "| %s | %s | %s | %.1f%% | %.1f%% | %.1f%% | %.2f | %.1f | %.0f%% | %.0f | %.0f s |",
                 r.name(), r.gaSeed() < 0 ? "all" : Long.toString(r.gaSeed()),
                 r.championGeneration() > 0 ? Integer.toString(r.championGeneration()) : "-",
-                100 * r.lastGenAimRate(), 100 * r.catchRate(), 100 * r.aimRate(),
-                r.missesPerGame(), r.bricks(), r.lostAllPercent(), r.wonPercent(), r.fitness(),
-                r.seconds());
+                100 * r.catchRate(), 100 * r.targetShare(), 100 * r.shotAccuracy(),
+                r.missesPerGame(), r.bricks(), r.wonPercent(), r.fitness(), r.seconds());
     }
 
     private static void append(Path file, String line) {
         try {
             if (!Files.exists(file)) {
-                Files.writeString(file, "| Setup | GA seed | Champion gen | Aim drill (last gen best)"
-                        + " | Catch drill | Aim drill | Misses/game | Bricks/game"
-                        + " | Lost all lives | Won | Fitness (original rules) | Train time |\n"
-                        + "|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+                Files.writeString(file, "| Setup | GA seed | Champion gen | Catch drill | Targets % of bricks"
+                        + " | Shots on target | Misses/game | Bricks/game | Won | Fitness (original formula)"
+                        + " | Train time |\n|---|---|---|---|---|---|---|---|---|---|---|\n");
             }
             Files.writeString(file, line + "\n", StandardOpenOption.APPEND);
         } catch (IOException e) {

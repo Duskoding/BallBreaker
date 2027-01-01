@@ -24,29 +24,11 @@ public final class GaConfig {
     /** Drills each network does per drill generation. */
     public int drillsPerNetwork = 20;
     /**
-     * After the catch drill generations, this many generations are scored on aiming drills
-     * ({@link AimDrill}): catch the ball, then hit a brick with the return shot.
-     */
-    public int aimDrillGenerations = 0;
-    /** Aim drills each network does per aim drill generation. */
-    public int aimDrillsPerNetwork = 40;
-    /** Aim drill points for catching the ball. */
-    public int aimCatchPoints = 100;
-    /** Aim drill points, on top of the catch, for hitting a brick with the return shot. */
-    public int aimHitPoints = 300;
-    /**
-     * In game generations, each network also does this many catch drills, so it
-     * can't forget how to catch while learning to aim. 0 means games only.
-     */
-    public int mixedDrillsPerNetwork = 0;
-    /**
      * Of every {@link #gamesPerNetwork} games, this many are played with target bricks switched
-     * off, so a network must also play well when there is no target (its target inputs are then
-     * 0). The final pick uses the same mix. 0 means every game has targets.
+     * off, so a network must also play well when there is no target. The final pick uses the same
+     * mix. 0 means every game has targets.
      */
     public int noTargetGames = 0;
-    /** In mixed generations, fitness = average game fitness + drillWeight x share of drills caught. */
-    public double drillWeight = 3000;
 
     /**
      * Games each network plays per generation; its fitness is the average. Every network in a
@@ -54,43 +36,13 @@ public final class GaConfig {
      */
     public int gamesPerNetwork = 3;
     /**
-     * Exploration: in training games, each step takes a random move instead of the network's with
-     * this probability (0 = off). Same noise pattern for every network on the same game seed.
-     */
-    public double actionNoise = 0;
-    /**
-     * Teacher bonus: in training games, fitness gets teacherWeight x (share of moves that match
-     * AimOracle). 0 = off. With teacherFadeGenerations > 0 the bonus shrinks linearly to 0 over
-     * that many generations, so the teacher only guides the start.
-     */
-    public double teacherWeight = 0;
-    public int teacherFadeGenerations = 0;
-    /**
-     * Chance that a training game is played with the "landing x" input hidden (it gets the ball's
-     * current x instead), so networks learn to cope without the engine's prediction.
-     */
-    public double landingDropout = 0;
-    /**
      * Fade the "landing x" input out over this many generations: in generation g it is a mix of
-     * the engine's prediction and the ball's current x, (g - 1) / landingFadeGenerations of the
-     * way to the ball's x; after that it is only the ball's x, and the final pick is made that way
-     * too. Lets a network trained with the prediction learn, step by step, to manage without it.
-     * 0 = off.
+     * the engine's prediction and the stand-in (the ball's current x, or a straight-line guess),
+     * (g - 1) / landingFadeGenerations of the way to the stand-in; after that it is only the
+     * stand-in, and the final pick is made that way too. Lets a network trained with the
+     * prediction learn, step by step, to manage without it. 0 = off.
      */
     public int landingFadeGenerations = 0;
-    /**
-     * Curriculum for the paddle: for the first earlyAccelGenerations generations the paddle's
-     * acceleration is earlyAccel (e.g. 0 = full speed at once, which is easier to discover), then
-     * the game's own setting. 0 generations = off.
-     */
-    /**
-     * Start from a mix of two trained networks: {@link #startFrom} and this one (a .nnet file).
-     * They are merged side by side ({@link NetworkFactory#merge}); generation 1 holds both pure
-     * parents and blends with random mixing weights, all mutated except the parents themselves.
-     */
-    public String mixWith = null;
-    public int earlyAccelGenerations = 0;
-    public double earlyAccel = 0;
     /**
      * Fade the landing input into a straight-line guess ({@link NeuralController#straightLineX})
      * instead of the ball's x.

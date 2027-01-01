@@ -15,10 +15,10 @@ class LightInputsTest {
 
     @Test
     void networksRememberTheirInputSet() {
-        // RAW_TARGET and TARGET both have 8 inputs: the label tells them apart.
-        NeuralNetwork<?> raw = NetworkFactory.create(6, InputSet.RAW_TARGET, config);
-        assertEquals(InputSet.TARGET.size(config), raw.getInputsCount());
-        assertEquals(InputSet.RAW_TARGET, InputSet.forNetwork(raw, config));
+        // RAW_LINE and TARGET_LINE both have 9 inputs: the label tells them apart.
+        NeuralNetwork<?> raw = NetworkFactory.create(6, InputSet.RAW_LINE, config);
+        assertEquals(InputSet.TARGET_LINE.size(config), raw.getInputsCount());
+        assertEquals(InputSet.RAW_LINE, InputSet.forNetwork(raw, config));
         NeuralNetwork<?> line = NetworkFactory.create(6, InputSet.TARGET_LINE, config);
         assertEquals(InputSet.TARGET_LINE, InputSet.forNetwork(line, config));
         // An unlabelled network falls back to the first set with its input count.
@@ -59,28 +59,13 @@ class LightInputsTest {
     void rawInputsAreGameState() {
         BrickBreakerEngine game = new BrickBreakerEngine(config);
         game.reset(5);
-        double[] in = new double[InputSet.RAW_TARGET.size(config)];
-        InputSet.RAW_TARGET.fill(game, in);
+        double[] in = new double[InputSet.RAW_LINE.size(config)];
+        InputSet.RAW_LINE.fill(game, in);
         assertEquals(game.ball().x / config.width, in[0], 0);
         assertEquals(game.paddle().x / config.width, in[4], 0);
         assertEquals(0, in[5], 0, "paddle at rest");
-        assertEquals(8, InputSet.RAW_TARGET.labels(config).length);
-    }
-
-    @Test
-    void earlyPaddleAccelerationIsRestoredAfterTraining() {
-        GaConfig ga = new GaConfig();
-        ga.populationSize = 6;
-        ga.generations = 2;
-        ga.gamesPerNetwork = 1;
-        ga.validationGames = 1;
-        ga.threads = 1;
-        ga.saveBestTo = null;
-        ga.earlyAccelGenerations = 1;
-        ga.earlyAccel = 0;
-        GameConfig game = new GameConfig();
-        new GeneticTrainer(ga, game).train(stats -> { });
-        assertEquals(new GameConfig().paddleAcceleration, game.paddleAcceleration, 0);
+        assertEquals(NeuralController.straightLineX(game), in[8], 0);
+        assertEquals(9, InputSet.RAW_LINE.labels(config).length);
     }
 
     @Test
@@ -112,38 +97,5 @@ class LightInputsTest {
             a.step(move);
             b.step(move);
         }
-    }
-
-    @Test
-    void mergedNetworkPlaysLikeEitherParentAtTheEnds() {
-        NeuralNetwork<?> a = randomNetwork(5, InputSet.TARGET_LINE, 1);
-        NeuralNetwork<?> b = randomNetwork(4, InputSet.TARGET, 2);
-        NeuralNetwork<?> likeA = NetworkFactory.merge(a, b, InputSet.TARGET_LINE, config, 1, 0);
-        NeuralNetwork<?> likeB = NetworkFactory.merge(a, b, InputSet.TARGET_LINE, config, 0, 1);
-        assertEquals(9 + 1, likeA.getLayerAt(1).getNeuronsCount(), "5 + 4 hidden neurons and a bias");
-        BrickBreakerEngine game = new BrickBreakerEngine(config);
-        game.reset(4);
-        for (int i = 0; i < 2000 && !game.isOver(); i++) {
-            assertEquals(outputs(a, game)[0], outputs(likeA, game)[0], 1e-9);
-            assertEquals(outputs(b, game)[1], outputs(likeB, game)[1], 1e-9);
-            game.step(new NeuralController(a).decide(game));
-        }
-    }
-
-    private NeuralNetwork<?> randomNetwork(int hidden, InputSet inputs, long seed) {
-        NeuralNetwork<?> n = NetworkFactory.create(hidden, inputs, config);
-        Random random = new Random(seed);
-        double[] w = new double[n.getWeights().length];
-        for (int i = 0; i < w.length; i++) {
-            w[i] = random.nextDouble() * 2 - 1;
-        }
-        n.setWeights(w);
-        return n;
-    }
-
-    private double[] outputs(NeuralNetwork<?> n, BrickBreakerEngine game) {
-        NeuralController c = new NeuralController(n);
-        c.decide(game);
-        return n.getOutput().clone();
     }
 }

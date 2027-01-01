@@ -2,10 +2,7 @@ package duskis.ai;
 
 import java.util.List;
 
-/**
- * A network's results over several games. {@code fitness} is the average fitness per game, plus
- * a bonus for catch drills when training mixes drills in (see {@link #mixed}).
- */
+/** A network's results over several games. {@code fitness} is the average fitness per game. */
 public record Score(double fitness, double bricksHit, double paddleHits, List<Evaluation> games) {
     public static Score of(List<Evaluation> games) {
         double fitness = games.stream().mapToInt(Evaluation::fitness).average().orElse(0);
@@ -17,12 +14,5 @@ public record Score(double fitness, double bricksHit, double paddleHits, List<Ev
     /** Average target bricks broken per game. */
     public double targetsHit() {
         return games.stream().mapToInt(Evaluation::targetsHit).average().orElse(0);
-    }
-
-    /** Games plus catch drills: average game fitness + {@code drillWeight} x share of drills caught. */
-    public static Score mixed(List<Evaluation> games, int drillsCaught, int drills, double drillWeight) {
-        Score base = of(games);
-        double bonus = drills == 0 ? 0 : drillWeight * drillsCaught / drills;
-        return new Score(base.fitness() + bonus, base.bricksHit(), base.paddleHits(), base.games());
     }
 }
