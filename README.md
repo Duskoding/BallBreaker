@@ -8,7 +8,7 @@ There are two AIs:
 - **The 3-input AI** (the teacher's design): sees only ball x, paddle x, and the angle from the
   paddle to the target brick. Trained by the genetic algorithm alone. Wins 99% of games, and 50% of
   the bricks it breaks are the target brick (about 10-12% would be chance).
-- **The main AI**: sees more of the game state (9 inputs) and aims better (about 75% targets).
+- **The main AI**: sees more of the game state (9 inputs) and aims better (about 77% targets, 100% wins).
 
 #### How to run it
 
@@ -133,12 +133,15 @@ How it was made:
    into the straight-line guess over 10 generations (`landingFade=10 fadeTo=line`,
    `experiments/peeled-line.nnet`), then moved onto raw inputs (`NetworkFactory.convertInputs`) and
    trained 30 more generations.
+3. **One more genetic algorithm round**, score only:
+   `./gradlew train --args="500 30 10 from=bundled life=-1000 seed=11 mutStrength=0.15"`.
 
 500 new games (shots on target = return shots that hit the target):
 
 | Network (L switches in the Main AI viewer) | Shots on target | Targets % of bricks | Score | Wins | Misses |
 |---|---|---|---|---|---|
-| bundled: raw inputs + line x | 84.6% | 75.9% | 13,998 | 99% | 0.26 |
+| bundled: raw inputs + line x | 86.2% | 76.7% | 14,200 | 100% | 0.24 |
+| previous bundled (before step 3) | 84.6% | 75.9% | 13,998 | 99% | 0.26 |
 | `peeled-line.nnet` | 83.4% | 74.4% | 13,519 | 100% | 0.16 |
 | `ball-x-only.nnet` (no landing hint at all) | 71.5% | 61.4% | 8,845 | 100% | 0.05 |
 | `imitation-landing.nnet` (copied the hand-written aimer) | 82.2% | 74.9% | 13,879 | 100% | 0.02 |
