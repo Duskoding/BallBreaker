@@ -1,5 +1,8 @@
-package duskis.ai;
+package duskis.ai.comparison;
 
+import duskis.ai.InputSet;
+import duskis.ai.NetworkFactory;
+import duskis.ai.NeuralController;
 import duskis.engine.Action;
 import duskis.engine.BrickBreakerEngine;
 import duskis.engine.Controller;

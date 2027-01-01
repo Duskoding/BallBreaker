@@ -28,15 +28,14 @@ import org.neuroph.core.NeuralNetwork;
 /**
  * Opens the game window.
  * <ul>
- *   <li>no arguments: the AI viewer (same as {@code --view}): watch the main program's trained AIs
- *       play. The teacher's 3-input AI has its own launcher, {@link ThreeInputMain}.</li>
+ *   <li>no arguments: the 3-input AI viewer ({@link ThreeInputMain}), the graded AI</li>
  *   <li>{@code --play}: you play with the keyboard</li>
  *   <li>{@code --assist}: you play, and when you stop pressing keys the trained AI
  *       (src/main/resources/best.nnet) takes over (off by default until the AI is better)</li>
  *   <li>{@code --ai [file]}: watch a neural network play (default: the bundled one)</li>
  *   <li>{@code --bot}: watch the scripted bot</li>
- *   <li>{@code --view [file]}: watch a trained network play with its neurons and weights shown
- *       live beside the game (default: the bundled network; L switches to best.nnet from your last training run)</li>
+ *   <li>{@code --view [file]}: the comparison AI viewer: the 9-input network ({@code best.nnet}) and
+ *       the steps that made it, with neurons and weights shown live (L switches network)</li>
  * </ul>
  * To play many games with no window, use {@link duskis.sim.HeadlessRunner} or
  * {@link duskis.ai.GeneticTrainer} instead.
@@ -49,11 +48,16 @@ public class Main {
         GameConfig config = new GameConfig();
         // A different random paddle start every time the game is launched.
         config.seed = System.nanoTime();
-        boolean view = args.length == 0 || args[0].equals("--view");
+        if (args.length == 0) {
+            // The graded AI first: the teacher's 3-input network.
+            ThreeInputMain.main(args);
+            return;
+        }
+        boolean view = args[0].equals("--view");
         Controller controller = view ? null : chooseController(args, config);
 
         if (view) {
-            openViewer("Ball Breaker - AI viewer", viewer(args, config), config);
+            openViewer("Ball Breaker - comparison AI (9 inputs)", viewer(args, config), config);
             return;
         }
         SwingUtilities.invokeLater(() -> {
@@ -128,7 +132,7 @@ public class Main {
             String[][] steps = {
                 {"/experiments/peeled-line.nnet", "step before: straight-line guess, paddle y input"},
                 {"/experiments/ball-x-only.nnet", "no landing hint at all (it works out the landing itself)"},
-                {"/experiments/imitation-landing.nnet", "where it started: copied the teacher, heavy landing input"},
+                {"/experiments/imitation-landing.nnet", "where it started: copied a hand-written aimer, landing input"},
             };
             for (String[] e : steps) {
                 BundledNetwork.load(e[0]).ifPresent(n -> choices.add(new AiViewerPanel.Choice(e[1], n)));

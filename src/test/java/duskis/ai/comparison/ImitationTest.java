@@ -1,8 +1,10 @@
-package duskis.ai;
+package duskis.ai.comparison;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import duskis.ai.InputSet;
+import duskis.ai.NetworkFactory;
 import duskis.engine.GameConfig;
 import java.util.ArrayList;
 import java.util.List;

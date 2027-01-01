@@ -1,4 +1,4 @@
-package duskis.ai;
+package duskis.ai.comparison;
 
 import java.util.ArrayList;
 import java.util.Arrays;

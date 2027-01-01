@@ -318,3 +318,16 @@ this update) has the code.
 Nothing that made a bundled network was removed, and the cleanup changed no results: all 9 bundled
 networks play the same 100 test games exactly as before, and training runs with the same seed
 produce the same network as before.
+
+**Same day: the 3-input AI is the project's AI.** The 9-input network (`best.nnet`) is kept as a
+labelled comparison, because it started by copying a hand-written aimer. Its imitation code
+(`ImitationTrainer`, `AimOracle`, `Backprop`) moved to the package `duskis.ai.comparison`, whose
+package note explains this. Running `duskis.Main` with no arguments (or `./gradlew run`) now opens
+the 3-input AI viewer; the 9-input AI has the **Comparison AI viewer** run configuration (`./gradlew view`).
+
+**Same day: the 3-input result confirmed.** The 3-round recipe was rerun 3 times with new seeds (A:
+101-123, B: 201-223, C: 301-323; best of 3 seeds per round, picked by target share on the 500 games
+from seed 1,000,000), then all were tested on 1,000 unseen games (seeds 77,000,000+): bundled 50.5%
+targets / 99% wins, A 44.6% / 93%, B 51.0% / 99%, C 44.0% / 68% (1.61 misses per game). This
+answers the caveat above: the bundled network held up on unseen games, and the recipe reliably
+learns to aim, with the catching varying between runs.

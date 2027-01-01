@@ -63,7 +63,7 @@ tasks.register('imitate', JavaExec) {
     group = 'application'
     description = 'Trains a network to copy the hand-written aimer (AimOracle) and saves it.'
     classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'duskis.ai.ImitationTrainer'
+    mainClass = 'duskis.ai.comparison.ImitationTrainer'
     systemProperty 'java.awt.headless', 'true'
 }
 

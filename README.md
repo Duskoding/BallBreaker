@@ -4,11 +4,12 @@ A brick breaker game in Java, with AI players that learn it by **neuroevolution*
 networks whose weights are evolved by a **genetic algorithm**, 1000 networks per generation, with
 fitness based on the score each network gets playing the game.
 
-There are two AIs:
-- **The 3-input AI** (the teacher's design): sees only ball x, paddle x, and the angle from the
-  paddle to the target brick. Trained by the genetic algorithm alone. Wins 99% of games, and 50% of
-  the bricks it breaks are the target brick (about 10-12% would be chance).
-- **The main AI**: sees more of the game state (9 inputs) and aims better (about 77% targets, 100% wins).
+- **The AI: the 3-input AI** (the teacher's design). It sees only ball x, paddle x, and the angle
+  from the paddle to the target brick, and is trained by the genetic algorithm alone. It wins 99% of
+  games, and 50% of the bricks it breaks are the target brick (about 10-12% would be chance).
+- **For comparison only: a 9-input AI.** It sees more of the game state and aims better (about 77%
+  targets, 100% wins), but it started by copying a hand-written aimer, which counts as cheating
+  here, so it is not the project's AI. Its imitation code is kept apart, in `duskis.ai.comparison`.
 
 #### How to run it
 
@@ -18,7 +19,7 @@ top), pick one of these, then press ▶:
 | Run configuration | What it opens |
 |---|---|
 | **3-input AI viewer** | The teacher's 3-input AI playing, with its network drawn live; L switches to its earlier training rounds |
-| **Main AI viewer** | The main AI playing, with its network drawn live; L switches to a few comparison networks |
+| **Comparison AI viewer** | The 9-input comparison AI, with its network drawn live; L switches to the steps that made it |
 | **Play the game** | Play it yourself: ←/→ or A/D to move, R to restart |
 
 They are shared run configurations in the `.run` folder. If they don't show up, reload the Gradle
@@ -28,8 +29,8 @@ project once (Gradle tool window → reload).
 
 | Command | What it does |
 |---|---|
-| `./gradlew runThree` | 3-input AI viewer (`duskis.ThreeInputMain`) |
-| `./gradlew view` | Main AI viewer (`duskis.Main`; `./gradlew run` does the same) |
+| `./gradlew runThree` | 3-input AI viewer (`duskis.ThreeInputMain`; `./gradlew run` does the same) |
+| `./gradlew view` | Comparison AI viewer (`duskis.Main --view`) |
 | `./gradlew play` | Play the game yourself |
 | `./gradlew test` | Run the JUnit tests |
 | `./gradlew train --args="..."` | Train a network with the genetic algorithm (see below) |
@@ -107,6 +108,22 @@ score. The window can be resized and everything scales to fit.
 Measured on 500 test games with target bricks on. Under the original formula (no target bricks) the
 final network scores 5,264 and wins 99% of games.
 
+**Repeated with new seeds:** the whole 3-round recipe was run 3 more times with seeds never used
+before (best of 3 seeds per round), and every network was then tested on 1,000 games none of them
+had seen:
+
+| Network | Targets % of bricks | Shots on target | Wins | Misses / game |
+|---|---|---|---|---|
+| bundled (the run above) | 50.5% | 59.3% | 99% | 0.06 |
+| repeat A | 44.6% | 51.5% | 93% | 0.34 |
+| repeat B | 51.0% | 59.9% | 99% | 0.02 |
+| repeat C | 44.0% | 52.7% | 68% | 1.61 |
+
+Every repeat learned to aim (about 4 times chance), and one matched the bundled network. The bundled
+network scored the same on the unseen games as on its test games, so its result wasn't luck. Repeat
+C aims as well as A but drops more balls: each round kept the seed that aimed best, without looking
+at catching.
+
 - **Files:** `src/main/resources/three-input.nnet` (final), and
   `src/main/resources/experiments/three-input-round1.nnet` and `three-input-round2.nnet`.
 - **Retrain it:**
@@ -118,7 +135,10 @@ Why rounds: from random weights, a network first has to learn to catch the ball;
 off once it survives long enough. Each round starts from a network that already does the earlier
 part, and rounds 2 and 3 play 10 games per network, so luck in a single game matters less.
 
-#### The main AI (9 inputs)
+#### For comparison: the 9-input AI (not the graded AI)
+
+Kept to show what more inputs and a different starting method can reach. It is **not** the
+project's AI: step 1 below copies a hand-written player, which the teacher counts as cheating.
 
 `src/main/resources/best.nnet`, input set `RAW_LINE`, 24 hidden neurons. It sees game state: ball x,
 y, vx, vy; paddle x and speed; target x, y; plus one light hint, "line x": where the ball would reach
@@ -138,7 +158,7 @@ How it was made:
 
 500 new games (shots on target = return shots that hit the target):
 
-| Network (L switches in the Main AI viewer) | Shots on target | Targets % of bricks | Score | Wins | Misses |
+| Network (L switches in the Comparison AI viewer) | Shots on target | Targets % of bricks | Score | Wins | Misses |
 |---|---|---|---|---|---|
 | bundled: raw inputs + line x | 86.2% | 76.7% | 14,200 | 100% | 0.24 |
 | previous bundled (before step 3) | 84.6% | 75.9% | 13,998 | 99% | 0.26 |
@@ -152,7 +172,7 @@ How it was made:
 |---|---|---|
 | `duskis.engine` | All game rules. `BrickBreakerEngine.step(Action)` advances one 1/60 s tick. | No |
 | `duskis.sim` | Runs games with no window, as fast as possible (`HeadlessRunner`), plus a scripted `TrackingBot`. | No |
-| `duskis.ai` | Networks, inputs (`InputSet`), fitness (`FitnessEvaluator`, `TrainingRules`), the genetic algorithm (`GeneticTrainer`), imitation (`ImitationTrainer`). | No |
+| `duskis.ai` | Networks, inputs (`InputSet`), fitness (`FitnessEvaluator`, `TrainingRules`), the genetic algorithm (`GeneticTrainer`), imitation for the comparison AI (`comparison.ImitationTrainer`). | No |
 | `duskis.gui` | The Swing window and the AI viewer. | Yes |
 
 Anything that plays the game (keyboard, bot, AI) implements `Controller`, so the same engine runs
