@@ -6,7 +6,6 @@ import duskis.engine.GameConfig;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -24,7 +23,7 @@ import org.neuroph.core.NeuralNetwork;
  * <p>Each network's weights are its genome. Every generation, each network plays
  * {@code gamesPerNetwork} games (all networks get the same random paddle starts, which change
  * every generation) and its fitness is the average (see {@link FitnessEvaluator}). The next
- * generation is made of:
+ * generation is made of (see {@link Evolution}, which does this part):
  * <ul>
  *   <li>the top {@code eliteCount} networks, copied unchanged, and</li>
  *   <li>children: two parents picked by tournament selection, their weights mixed gene by gene
@@ -41,11 +40,14 @@ public final class GeneticTrainer {
     private final GaConfig ga;
     private final GameConfig game;
     private final Random random;
+    /** Selection, crossover and mutation; shares {@link #random}. */
+    private final Evolution evolution;
 
     public GeneticTrainer(GaConfig ga, GameConfig game) {
         this.ga = ga;
         this.game = game;
         this.random = new Random(ga.seed);
+        this.evolution = new Evolution(ga, random);
     }
 
     /** Run every generation, pick the champion, and return the results. */
@@ -76,10 +78,10 @@ public final class GeneticTrainer {
         for (int i = 0; i < population.length; i++) {
             if (start != null) {
                 // Generation 1: the trained network itself, and mutated copies of it.
-                population[i] = i == 0 ? start.clone() : mutate(start.clone(), null);
+                population[i] = i == 0 ? start.clone() : evolution.mutate(start.clone(), null);
                 continue;
             }
-            population[i] = randomGenome(genes);
+            population[i] = evolution.randomGenome(genes);
             for (int index : extraInputWeights) {
                 population[i][index] = 0;
             }
@@ -95,9 +97,10 @@ public final class GeneticTrainer {
                 boolean drills = gen <= ga.drillGenerations;
                 long[] seeds = randomSeeds(drills ? ga.drillsPerNetwork : ga.gamesPerNetwork);
                 Score[] scores = evaluateAll(population, seeds, drills, pool, workers);
-                Integer[] ranking = rank(scores);
+                double[] fitness = Arrays.stream(scores).mapToDouble(Score::fitness).toArray();
+                Integer[] ranking = Evolution.rank(fitness);
 
-                double average = Arrays.stream(scores).mapToDouble(Score::fitness).average().orElse(0);
+                double average = Arrays.stream(fitness).average().orElse(0);
                 GenerationStats stats = new GenerationStats(gen, scores[ranking[0]], average,
                         population[ranking[0]].clone());
                 history.add(stats);
@@ -107,7 +110,7 @@ public final class GeneticTrainer {
                     // Extra-input weights stay frozen while networks practise on full-board catch
                     // drills, where those inputs never change and so nothing could select them.
                     boolean nextIsCatchDrills = gen + 1 <= ga.drillGenerations;
-                    population = nextGeneration(population, scores, ranking,
+                    population = evolution.nextGeneration(population, fitness, ranking,
                             nextIsCatchDrills ? frozenWeights : null);
                 }
             }
@@ -170,71 +173,6 @@ public final class GeneticTrainer {
             throw new IllegalStateException("a network failed to play", e.getCause());
         }
         return scores;
-    }
-
-    /** Indices of the population, best fitness first. Ties keep population order (stable sort). */
-    private static Integer[] rank(Score[] scores) {
-        Integer[] order = new Integer[scores.length];
-        for (int i = 0; i < order.length; i++) {
-            order[i] = i;
-        }
-        Arrays.sort(order, Comparator.comparingDouble((Integer i) -> scores[i].fitness()).reversed());
-        return order;
-    }
-
-    /** Breed the next generation. Weights marked in {@code frozen} (may be null) are not mutated. */
-    private double[][] nextGeneration(double[][] population, Score[] scores, Integer[] ranking, boolean[] frozen) {
-        double[][] next = new double[population.length][];
-        int elites = Math.min(ga.eliteCount, population.length);
-        for (int i = 0; i < elites; i++) {
-            next[i] = population[ranking[i]].clone();
-        }
-        for (int i = elites; i < next.length; i++) {
-            double[] mum = population[tournament(scores)];
-            double[] dad = population[tournament(scores)];
-            next[i] = mutate(crossover(mum, dad), frozen);
-        }
-        return next;
-    }
-
-    private int tournament(Score[] scores) {
-        int best = random.nextInt(scores.length);
-        for (int i = 1; i < ga.tournamentSize; i++) {
-            int challenger = random.nextInt(scores.length);
-            if (scores[challenger].fitness() > scores[best].fitness()) {
-                best = challenger;
-            }
-        }
-        return best;
-    }
-
-    private double[] crossover(double[] a, double[] b) {
-        double[] child = new double[a.length];
-        for (int i = 0; i < child.length; i++) {
-            child[i] = random.nextBoolean() ? a[i] : b[i];
-        }
-        return child;
-    }
-
-    private double[] mutate(double[] genome, boolean[] frozen) {
-        for (int i = 0; i < genome.length; i++) {
-            if (random.nextDouble() < ga.mutationRate) {
-                // Always draw, so freezing doesn't change the random sequence for other weights.
-                double nudge = random.nextGaussian() * ga.mutationStrength;
-                if (frozen == null || !frozen[i]) {
-                    genome[i] += nudge;
-                }
-            }
-        }
-        return genome;
-    }
-
-    private double[] randomGenome(int genes) {
-        double[] genome = new double[genes];
-        for (int i = 0; i < genes; i++) {
-            genome[i] = (random.nextDouble() * 2 - 1) * ga.initialWeightRange;
-        }
-        return genome;
     }
 
     private long[] randomSeeds(int count) {
