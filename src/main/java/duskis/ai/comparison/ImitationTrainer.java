@@ -1,5 +1,8 @@
-package duskis.ai;
+package duskis.ai.comparison;
 
+import duskis.ai.InputSet;
+import duskis.ai.NetworkFactory;
+import duskis.ai.NeuralController;
 import duskis.engine.Action;
 import duskis.engine.BrickBreakerEngine;
 import duskis.engine.Controller;
@@ -21,13 +24,13 @@ import org.neuroph.core.NeuralNetwork;
  * best on test games is kept.
  *
  * <p>Usage: {@code ./gradlew imitate --args="rounds=10 hidden=24 out=imitated.nnet"}.
- * Keys: inputs (an {@link InputSet}, default TARGET_LANDING_MOTION), hidden, rounds, epochs, games
+ * Keys: inputs (an {@link InputSet}, default TARGET_LANDING), hidden, rounds, epochs, games
  * (per round), lr, decay, testGames, seed, out.
  */
 public final class ImitationTrainer {
     /** Settings, with the values that worked best. */
     public static final class Settings {
-        public InputSet inputs = InputSet.TARGET_LANDING_MOTION;
+        public InputSet inputs = InputSet.TARGET_LANDING;
         public int hidden = 24;
         public int rounds = 10;
         public int epochs = 20;

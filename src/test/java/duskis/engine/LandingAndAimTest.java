@@ -85,7 +85,6 @@ class LandingAndAimTest {
         assertTrue(!target.alive, "centre hit goes straight up into the target");
         assertEquals(1, engine.shotsTaken());
         assertEquals(1, engine.shotsOnTarget());
-        assertEquals(1.0, engine.aimCloseness(), 1e-9);
     }
 
     @Test
@@ -107,6 +106,5 @@ class LandingAndAimTest {
         }
         assertEquals(1, engine.shotsTaken());
         assertEquals(0, engine.shotsOnTarget());
-        assertTrue(engine.aimCloseness() < 1);
     }
 }

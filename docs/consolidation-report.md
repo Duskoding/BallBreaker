@@ -303,3 +303,31 @@ restarting from the best network with fresh seeds got it there.
 **Caveat:** the best of three seeds was kept in each round, judged partly on the same 500 test
 games reported here, so these numbers are slightly optimistic. Rerunning the recipe with new seeds
 would confirm them.
+
+## Update, 1 January 2027: cleanup for grading
+
+Training options and input sets that didn't help were removed from the code, so the project shows
+its core design first. Removed: the other 3-input and 4-input sets (`PADDLE_ANGLE`,
+`PADDLE_TARGET_ANGLES`, `BALL_PADDLE_TARGET`, `BALL_TWO_ANGLES`, `PADDLE_TO_BALL`), the board inputs
+(`HITS_SINCE_BRICK`, `BRICK_COLUMNS`, `HITS_AND_COLUMNS`), `RAW_TARGET`, `TARGET_LANDING_MOTION`, aim
+drills, drills mixed into game generations, the aim-closeness reward, random moves (`noise=`), the
+teacher bonus (`teacher=`), landing dropout, the landing pretrainer, network merging (`mixWith=`) and
+the early paddle-acceleration curriculum. The sections above still describe them; git history (before
+this update) has the code.
+
+Nothing that made a bundled network was removed, and the cleanup changed no results: all 9 bundled
+networks play the same 100 test games exactly as before, and training runs with the same seed
+produce the same network as before.
+
+**Same day: the 3-input AI is the project's AI.** The 9-input network (`best.nnet`) is kept as a
+labelled comparison, because it started by copying a hand-written aimer. Its imitation code
+(`ImitationTrainer`, `AimOracle`, `Backprop`) moved to the package `duskis.ai.comparison`, whose
+package note explains this. Running `duskis.Main` with no arguments (or `./gradlew run`) now opens
+the 3-input AI viewer; the 9-input AI has the **Comparison AI viewer** run configuration (`./gradlew view`).
+
+**Same day: the 3-input result confirmed.** The 3-round recipe was rerun 3 times with new seeds (A:
+101-123, B: 201-223, C: 301-323; best of 3 seeds per round, picked by target share on the 500 games
+from seed 1,000,000), then all were tested on 1,000 unseen games (seeds 77,000,000+): bundled 50.5%
+targets / 99% wins, A 44.6% / 93%, B 51.0% / 99%, C 44.0% / 68% (1.61 misses per game). This
+answers the caveat above: the bundled network held up on unseen games, and the recipe reliably
+learns to aim, with the catching varying between runs.

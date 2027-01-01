@@ -1,8 +1,10 @@
-package duskis.ai;
+package duskis.ai.comparison;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import duskis.ai.InputSet;
+import duskis.ai.NetworkFactory;
 import duskis.engine.GameConfig;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +60,6 @@ class ImitationTest {
         s.testGames = 3;
         s.out = null;
         NeuralNetwork<?> network = ImitationTrainer.train(s, config);
-        assertEquals(InputSet.TARGET_LANDING_MOTION.size(config), network.getInputsCount());
+        assertEquals(InputSet.TARGET_LANDING.size(config), network.getInputsCount());
     }
 }

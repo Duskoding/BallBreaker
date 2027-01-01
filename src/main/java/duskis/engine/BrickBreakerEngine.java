@@ -16,7 +16,6 @@ import java.util.SplittableRandom;
  */
 public final class BrickBreakerEngine {
     /** A shot that passes this far (pixels) or more from the target scores 0 closeness. */
-    public static final double AIM_CLOSENESS_RANGE = 200;
 
     private final GameConfig config;
     private final double maxBounceAngle;
@@ -37,8 +36,6 @@ public final class BrickBreakerEngine {
     private int targetStreakSteps;
     /** Aim tracking: true while a return shot is in flight (from a paddle hit until it ends). */
     private boolean shotInFlight;
-    private double shotClosest;
-    private double aimCloseness;
     private int shotsTaken;
     private int shotsOnTarget;
     private GameStatus status;
@@ -68,7 +65,6 @@ public final class BrickBreakerEngine {
         targetStreak = 0;
         targetStreakSteps = 0;
         shotInFlight = false;
-        aimCloseness = 0;
         shotsTaken = 0;
         shotsOnTarget = 0;
         serveBall();
@@ -257,7 +253,6 @@ public final class BrickBreakerEngine {
                 paddleHitsSinceBrick++;
                 endShot(false);
                 shotInFlight = target != null;
-                shotClosest = Double.MAX_VALUE;
             }
 
             if (ball.y - ball.radius > config.height) {
@@ -278,20 +273,12 @@ public final class BrickBreakerEngine {
     }
 
     /**
-     * Follow the current return shot: how close the ball gets to the target. A shot ends when it
-     * breaks a brick (on target or not), when the ball comes back to the paddle, or when it's lost.
-     * Called before the target changes, so a hit is measured against the brick it was aimed at.
+     * Follow the current return shot. A shot ends when it breaks a brick (on target or not), when
+     * the ball comes back to the paddle, or when it's lost. Called before the target changes, so a
+     * hit is measured against the brick it was aimed at.
      */
     private void trackShot(Brick hit) {
-        if (!shotInFlight) {
-            return;
-        }
-        if (target != null) {
-            double dx = ball.x - (target.x + target.width / 2);
-            double dy = ball.y - (target.y + target.height / 2);
-            shotClosest = Math.min(shotClosest, Math.hypot(dx, dy));
-        }
-        if (hit != null) {
+        if (shotInFlight && hit != null) {
             endShot(hit == target);
         }
     }
@@ -304,9 +291,6 @@ public final class BrickBreakerEngine {
         shotsTaken++;
         if (onTarget) {
             shotsOnTarget++;
-            aimCloseness += 1;
-        } else {
-            aimCloseness += Math.max(0, 1 - shotClosest / AIM_CLOSENESS_RANGE);
         }
     }
 
@@ -334,14 +318,6 @@ public final class BrickBreakerEngine {
             t += 2 * span;
         }
         return r + (t <= span ? t : 2 * span - t);
-    }
-
-    /**
-     * Total aim score so far this game: for every return shot, 1 if it hit the target, otherwise
-     * 1 - (closest distance to the target / {@link #AIM_CLOSENESS_RANGE}), floored at 0.
-     */
-    public double aimCloseness() {
-        return aimCloseness;
     }
 
     /** Return shots finished so far this game (only counted while there is a target). */

@@ -1,4 +1,4 @@
-package duskis.ai;
+package duskis.ai.comparison;
 
 import duskis.engine.Action;
 import duskis.engine.Ball;
